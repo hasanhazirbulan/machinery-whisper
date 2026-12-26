@@ -227,44 +227,44 @@ struct MeasurementDiagnostics: Equatable, Sendable {
     var versions = AnalysisVersions.current
 
     var outcome: String {
-        if cancelled { return "iptal edildi" }
-        if let rejection { return "reddedildi (\(rejection.rawValue))" }
-        return completed ? "kabul edildi" : "sürüyor"
+        if cancelled { return "cancelled" }
+        if let rejection { return "rejected (\(rejection.rawValue))" }
+        return completed ? "accepted" : "in progress"
     }
 
     /// Plain-text summary for copying. Developer-facing; contains no audio and no personal data.
     var summary: String {
         let number = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...2))
-        var lines = ["Machinery Whisper · ölçüm tanılaması"]
+        var lines = ["Machinery Whisper · measurement diagnostics"]
         if let input {
-            lines.append("Kaynak: \(input.isDemo ? "simülatör demosu" : "cihaz") · yol: \(input.route)")
-            lines.append("İşleme örnekleme hızı: \(input.processingSampleRate.formatted(number)) Hz")
-            lines.append("Oturum örnekleme hızı: \(input.sessionSampleRate.map { "\($0.formatted(number)) Hz" } ?? "yok")")
-            lines.append("Giriş biçimi: \(input.format)")
+            lines.append("Source: \(input.isDemo ? "simulator demo" : "device") · route: \(input.route)")
+            lines.append("Processing sample rate: \(input.processingSampleRate.formatted(number)) Hz")
+            lines.append("Session sample rate: \(input.sessionSampleRate.map { "\($0.formatted(number)) Hz" } ?? "none")")
+            lines.append("Input format: \(input.format)")
         }
         if let configuration {
-            lines.append("FFT: N=\(configuration.fftSize), adım=\(configuration.hopSize), \(configuration.window), "
-                         + "\(configuration.bandCount) bant, \(configuration.lowerHz.formatted(number))–"
+            lines.append("FFT: N=\(configuration.fftSize), hop=\(configuration.hopSize), \(configuration.window), "
+                         + "\(configuration.bandCount) bands, \(configuration.lowerHz.formatted(number))–"
                          + "\(configuration.upperHz.formatted(number)) Hz")
         }
         let stream = processing.stream
-        lines.append("İşlenen örnek: \(processing.processedSamples) · süre: \(recordedSeconds.formatted(number)) sn")
-        lines.append("Pencere: geçerli \(processing.validFrames), sessiz \(processing.silentFrames), geçersiz \(processing.invalidFrames)")
-        lines.append("Tampon: \(stream.buffers), eksik \(stream.missingBuffers), tekrar \(stream.duplicateBuffers), "
-                     + "süreksizlik \(stream.discontinuities), kayıp örnek \(stream.droppedSamples)")
-        lines.append("Zaman damgası: \(stream.integrity.rawValue) · sampleTime \(stream.sampleTimeTransitions), "
-                     + "hostTime \(stream.hostTimeTransitions), doğrulanamayan \(stream.unverifiedTransitions)")
-        lines.append("Geçersiz sampleTime: \(stream.buffersWithoutSampleTime), geçersiz hostTime: \(stream.buffersWithoutHostTime)")
-        lines.append("Biçim değişimi: \(stream.formatChanged ? "evet" : "hayır")")
-        lines.append("Gecikme ort/maks: \(Self.milliseconds(processing.meanLatencyMilliseconds)) / "
-                     + "\(Self.milliseconds(processing.maxLatencyMilliseconds)) · DSP tik maks: "
+        lines.append("Processed samples: \(processing.processedSamples) · duration: \(recordedSeconds.formatted(number)) s")
+        lines.append("Windows: valid \(processing.validFrames), silent \(processing.silentFrames), invalid \(processing.invalidFrames)")
+        lines.append("Buffers: \(stream.buffers), missing \(stream.missingBuffers), duplicate \(stream.duplicateBuffers), "
+                     + "discontinuities \(stream.discontinuities), dropped samples \(stream.droppedSamples)")
+        lines.append("Timestamps: \(stream.integrity.rawValue) · sampleTime \(stream.sampleTimeTransitions), "
+                     + "hostTime \(stream.hostTimeTransitions), unverified \(stream.unverifiedTransitions)")
+        lines.append("Invalid sampleTime: \(stream.buffersWithoutSampleTime), invalid hostTime: \(stream.buffersWithoutHostTime)")
+        lines.append("Format changed: \(stream.formatChanged ? "yes" : "no")")
+        lines.append("Latency avg/max: \(Self.milliseconds(processing.meanLatencyMilliseconds)) / "
+                     + "\(Self.milliseconds(processing.maxLatencyMilliseconds)) · DSP tick max: "
                      + Self.milliseconds(processing.maxTickMilliseconds))
-        lines.append("Sonuç: \(outcome)")
-        lines.append("Sürümler: şema \(versions.schema), özellik \(versions.features), FFT \(versions.fft), kalite \(versions.quality)")
+        lines.append("Result: \(outcome)")
+        lines.append("Versions: schema \(versions.schema), features \(versions.features), FFT \(versions.fft), quality \(versions.quality)")
         return lines.joined(separator: "\n")
     }
 
     private static func milliseconds(_ value: Double?) -> String {
-        value.map { "\($0.formatted(.number.precision(.fractionLength(1)))) ms" } ?? "yok"
+        value.map { "\($0.formatted(.number.precision(.fractionLength(1)))) ms" } ?? "none"
     }
 }

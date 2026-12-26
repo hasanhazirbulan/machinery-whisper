@@ -117,7 +117,7 @@ final class DemoAudioSource: MeasurementSource {
     private let signal: DemoSignal
     private let pacing: DemoPacing
     private var service: AudioProcessingService?
-    private let input = AudioInput(id: "demo", name: String(localized: "Simülatör demosu"),
+    private let input = AudioInput(id: "demo", name: String(localized: "Simulator demo"),
                                    sampleRate: 48_000, channels: 1, isDemo: true)
 
     init(signal: DemoSignal = .motor, pacing: DemoPacing = .realTime) {
@@ -127,7 +127,7 @@ final class DemoAudioSource: MeasurementSource {
 
     var inputDiagnostics: InputDiagnostics? {
         InputDiagnostics(processingSampleRate: input.sampleRate, sessionSampleRate: nil,
-                         format: "Float32 · 1 kanal · sentetik", route: "simülatör demosu", isDemo: true)
+                         format: "Float32 · 1 channel · synthetic", route: "simulator demo", isDemo: true)
     }
 
     func requestPermission() async -> Bool { true }
@@ -196,8 +196,8 @@ final class MicrophoneSource: MeasurementSource {
             let format = node.outputFormat(forBus: 0)
             inputDiagnostics = InputDiagnostics(
                 processingSampleRate: format.sampleRate, sessionSampleRate: session.sampleRate,
-                format: "\(format.commonFormat == .pcmFormatFloat32 ? "Float32" : "Float32 olmayan") · "
-                    + "\(format.channelCount) kanal · \(format.isInterleaved ? "iç içe" : "ayrık")",
+                format: "\(format.commonFormat == .pcmFormatFloat32 ? "Float32" : "not Float32") · "
+                    + "\(format.channelCount) ch · \(format.isInterleaved ? "interleaved" : "non-interleaved")",
                 route: port.portType.rawValue, isDemo: false)
             let resolved = try ProcessingFormat.resolve(
                 formatSampleRate: format.sampleRate, sessionSampleRate: session.sampleRate,

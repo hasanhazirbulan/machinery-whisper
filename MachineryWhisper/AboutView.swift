@@ -14,33 +14,33 @@ struct AboutView: View {
     var body: some View {
         NavigationStack {
             MWPage {
-                Text("Nasıl çalışır?")
+                Text("How it works")
                     .font(.largeTitle.bold())
                     .accessibilityAddTraits(.isHeader)
-                section("Ölçüm", [
-                    "Her fan ve hız kademesi için bir profil aç. Telefonun konumunu not et.",
-                    "Aynı koşullarda \(FanProfile.referenceGoal) referans al. Her ölçüm \(Int(MeasurementCapture.standardDuration)) saniye sürer.",
-                    "Sonraki ölçümler, sesin frekans dağılımını referanslarla karşılaştırır ve en çok değişen bantları gösterir."
+                section("Measurement", [
+                    "Create a profile for each fan and speed. Note where you place the phone.",
+                    "Take \(FanProfile.referenceGoal) references under the same conditions. Each measurement lasts \(Int(MeasurementCapture.standardDuration)) seconds.",
+                    "Later measurements compare the sound’s frequency distribution with your references and show the bands that changed most."
                 ])
-                section("Sonuçların sınırı", [
-                    "Uygulama arıza teşhisi koymaz ve güvenlik kararı için kullanılmamalıdır. Farklar yalnızca sesin değiştiğini gösterir.",
-                    "Telefonun konumu, ortam gürültüsü ve fan hızı sonucu etkiler.",
-                    "dBFS dijital sinyal seviyesidir. Kalibre edilmiş ses basıncı ölçümü değildir."
+                section("What the results mean", [
+                    "The app does not diagnose faults and must not be used for safety decisions. A difference only shows that the sound changed.",
+                    "Phone position, background noise, and fan speed affect the result.",
+                    "dBFS is a digital signal level. It is not a calibrated sound pressure measurement."
                 ])
-                section("Gizlilik", [
-                    "Mikrofon yalnızca sen ölçüm başlattığında kullanılır. Ses cihazında, bellekte işlenir. Ses kaydı saklanmaz.",
-                    "Profiller ve ölçüm özetleri uygulamanın içinde saklanır. Uygulama internete veri göndermez, hesap açmaz, reklam veya izleme içermez.",
-                    "iCloud veya bilgisayar yedeklemen açıksa bu veriler cihaz yedeğine dahil olabilir.",
-                    "Bir ölçümü veya profili istediğin zaman silebilirsin. Uygulamayı silmek, cihazdaki bütün verilerini kaldırır.",
-                    "Mikrofon iznini Ayarlar’dan geri alabilirsin."
+                section("Privacy", [
+                    "The microphone is used only when you start a measurement. Audio is processed in memory on your device. No recording is kept.",
+                    "Profiles and measurement summaries are stored inside the app. The app sends no data to the internet and has no accounts, ads, or tracking.",
+                    "If you back up to iCloud or a computer, this data may be included in your device backup.",
+                    "You can delete a measurement or profile at any time. Deleting the app removes all its data from the device.",
+                    "You can turn off microphone access in Settings."
                 ])
-                Text("Sürüm \(version)")
+                Text("Version \(version)")
                     .font(.footnote)
                     .foregroundStyle(MWTheme.muted)
             }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Kapat") { dismiss() }
+                    Button("Close") { dismiss() }
                 }
             }
         }

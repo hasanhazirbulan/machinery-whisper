@@ -122,7 +122,7 @@ struct MWActionStyle: ButtonStyle {
 struct DemoNotice: View {
     var body: some View {
         if AudioSource.isDemo {
-            Label("Simülatör demosu · Yapay ses", systemImage: "waveform")
+            Label("Simulator demo · Generated sound", systemImage: "waveform")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(MWTheme.muted)
         }
@@ -139,7 +139,7 @@ struct ContentView: View {
             MWPage {
                 MWBrand()
                 DemoNotice()
-                Text("Fanların")
+                Text("Your fans")
                     .font(.largeTitle.bold())
                     .accessibilityAddTraits(.isHeader)
                 if profiles.isEmpty { EmptyHome() }
@@ -152,9 +152,9 @@ struct ContentView: View {
                     .buttonStyle(.plain)
                 }
                 // Prominent only until the first fan exists; afterwards the fan cards lead.
-                Button("Fan ekle", systemImage: "plus") { addingProfile = true }
+                Button("Add fan", systemImage: "plus") { addingProfile = true }
                     .buttonStyle(MWActionStyle(secondary: !profiles.isEmpty))
-                Button("Nasıl çalışır? · Gizlilik") { showingAbout = true }
+                Button("How it works · Privacy") { showingAbout = true }
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(MWTheme.muted)
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -172,10 +172,10 @@ struct ContentView: View {
 private struct EmptyHome: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Fanının sesi değişti mi?").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            step("1.circle.fill", "Fanı ve telefonun konumunu kaydet.")
-            step("2.circle.fill", "Üç kısa referans al.")
-            step("3.circle.fill", "Bakımdan sonra ölç, değişen frekansları gör.")
+            Text("Does your fan sound different?").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            step("1.circle.fill", "Save the fan and the phone’s position.")
+            step("2.circle.fill", "Take three short references.")
+            step("3.circle.fill", "Measure after maintenance and see which frequencies changed.")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
@@ -203,7 +203,7 @@ private struct FanCard: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(profile.name).font(.title3.bold())
-                    Text("Kademe \(profile.speed)").font(.subheadline).foregroundStyle(MWTheme.muted)
+                    Text("Speed \(profile.speed)").font(.subheadline).foregroundStyle(MWTheme.muted)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.forward").font(.footnote.bold()).foregroundStyle(MWTheme.muted)
@@ -214,16 +214,16 @@ private struct FanCard: View {
             }
             if count < FanProfile.referenceGoal {
                 ReferenceProgress(count: count)
-                Text("Sıradaki adım: \(count + 1). referansı al").font(.subheadline)
+                Text("Next step: take reference \(count + 1)").font(.subheadline)
             } else if let latest, let fingerprint, !latest.isReference,
                       let top = BandComparison(measurement: fingerprint,
                                                references: profile.comparableReferences(to: fingerprint))?.largestDifferences.first {
-                Text("En belirgin değişim: \(top.rangeText)").font(.subheadline.weight(.semibold))
+                Text("Biggest change: \(top.rangeText)").font(.subheadline.weight(.semibold))
             } else {
                 ReferenceProgress(count: count)
             }
             if let latest {
-                Text("Son ölçüm: \(latest.date, format: .dateTime.day().month().hour().minute())")
+                Text("Last measured: \(latest.date, format: .dateTime.day().month().hour().minute())")
                     .font(.footnote)
                     .foregroundStyle(MWTheme.muted)
             }
@@ -261,40 +261,40 @@ struct FanFormView: View {
     var body: some View {
         NavigationStack {
             MWPage {
-                Text(profile == nil ? "Fan ekle" : "Profili düzenle")
+                Text(profile == nil ? "Add fan" : "Edit profile")
                     .font(.largeTitle.bold())
                     .accessibilityAddTraits(.isHeader)
-                ProfileField(title: "Fan adı", text: $name)
+                ProfileField(title: "Fan name", text: $name)
                 if speedIsLocked {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Hız kademesi").font(.headline)
+                        Text("Speed setting").font(.headline)
                         Text(speed)
-                        Text("Ölçüm alınmış profilde kademe değiştirilemez. Başka bir kademe için yeni profil aç.")
+                        Text("The speed can’t be changed once a profile has measurements. Create a new profile for another speed.")
                             .font(.footnote)
                             .foregroundStyle(MWTheme.muted)
                     }
                     .accessibilityElement(children: .combine)
                 } else {
-                    ProfileField(title: "Hız kademesi", text: $speed)
+                    ProfileField(title: "Speed setting", text: $speed)
                 }
-                ProfileField(title: "Telefonun konum notu", text: $position, multiline: true)
-                Text("Ölçümleri tekrarlayabilmek için telefonun konumunu, yönünü ve fana uzaklığını yaz.")
+                ProfileField(title: "Phone position", text: $position, multiline: true)
+                Text("Describe the phone’s position, direction, and distance from the fan so you can repeat the measurement.")
                     .foregroundStyle(MWTheme.muted)
                 if speedIsLocked {
-                    Text("Telefonun gerçek konumu değiştiyse yeni profil aç. Eski referanslar yeni konumla karşılaştırılamaz.")
+                    Text("If the phone’s actual position has changed, create a new profile. Old references can’t be compared with a new position.")
                         .foregroundStyle(MWTheme.muted)
                 }
-                Button("Profili kaydet", action: save)
+                Button("Save profile", action: save)
                     .buttonStyle(MWActionStyle())
                     .disabled(fields.contains(where: \.isEmpty))
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Vazgeç") { dismiss() }
+                    Button("Cancel") { dismiss() }
                 }
             }
-            .alert("Profil kaydedilemedi", isPresented: $saveFailed) {
-                Button("Tamam", role: .cancel) {}
+            .alert("Couldn’t save the profile", isPresented: $saveFailed) {
+                Button("OK", role: .cancel) {}
             }
         }
     }

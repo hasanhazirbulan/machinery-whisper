@@ -24,7 +24,7 @@ struct MWMeasurementDial: View {
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Ölçüm ilerlemesi")
+        .accessibilityLabel("Measurement progress")
         .accessibilityValue(Text(fraction, format: .percent.precision(.fractionLength(0))))
     }
 }

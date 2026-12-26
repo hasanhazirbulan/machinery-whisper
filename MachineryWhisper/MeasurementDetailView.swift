@@ -23,10 +23,10 @@ struct MeasurementDetailView: View {
                 Text(fingerprint?.machineName ?? profile.name)
                     .font(.largeTitle.bold())
                     .accessibilityAddTraits(.isHeader)
-                Text("Kademe \(fingerprint?.operatingSpeed ?? profile.speed)")
+                Text("Speed \(fingerprint?.operatingSpeed ?? profile.speed)")
                 Text(measurement.date, format: .dateTime.day().month().year().hour().minute())
                 if measurement.isDemo {
-                    Label("Simülatör demosu · Yapay ses", systemImage: "waveform")
+                    Label("Simulator demo · Generated sound", systemImage: "waveform")
                 }
             }
 
@@ -38,14 +38,14 @@ struct MeasurementDetailView: View {
             }
 
             VStack(alignment: .leading, spacing: 14) {
-                Text("Süre · \(measurement.duration, format: decimal) sn")
-                MetricRow(title: "Ortalama seviye (RMS)",
+                Text("Duration · \(measurement.duration, format: decimal) s")
+                MetricRow(title: "Average level (RMS)",
                           value: Text("\(LevelSummary.decibels(measurement.rms), format: decimal) dBFS"),
-                          explanation: "Ölçüm boyunca dijital ses sinyalinin ortalama etkin seviyesi. dBFS, mikrofonun dijital üst sınırına göre hesaplanır.")
+                          explanation: "The average effective level of the digital audio signal during the measurement. dBFS is relative to the microphone’s digital maximum.")
                 if let analysis = fingerprint?.analysis {
-                    MetricRow(title: "Baskın frekans",
+                    MetricRow(title: "Dominant frequency",
                               value: Text("\(analysis.medians.dominantHz, format: integer) Hz"),
-                              explanation: "Her pencerenin en güçlü frekansının ölçüm boyunca ortancası.")
+                              explanation: "The median of the strongest frequency in each analysis window.")
                 }
             }
             .padding(16)
@@ -55,9 +55,9 @@ struct MeasurementDetailView: View {
             if let analysis = fingerprint?.analysis {
                 SpectrumView(configuration: analysis.configuration, shares: analysis.medianBandShares)
                 VStack(alignment: .leading, spacing: 7) {
-                    Label("Ölçüm geçerli", systemImage: "checkmark.circle").font(.headline)
-                    Text("\(analysis.quality.validFrames) / \(analysis.quality.expectedFrames) pencere analiz edildi.")
-                    Text("Sessiz pencere sayısı: \(analysis.quality.silentFrames)")
+                    Label("Valid measurement", systemImage: "checkmark.circle").font(.headline)
+                    Text("\(analysis.quality.validFrames) of \(analysis.quality.expectedFrames) windows analyzed.")
+                    Text("Silent windows: \(analysis.quality.silentFrames)")
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -65,63 +65,63 @@ struct MeasurementDetailView: View {
                 // Same card padding as the metrics card above, so the information buttons line up.
                 DisclosureGroup {
                     VStack(alignment: .leading, spacing: 12) {
-                        MetricRow(title: "Spektral ağırlık merkezi",
+                        MetricRow(title: "Spectral centroid",
                                   value: Text("\(analysis.medians.centroidHz, format: integer) Hz"),
-                                  explanation: "Gücün frekanslar boyunca ağırlıklı ortalaması. Yüksek değer, gücün daha yüksek frekanslarda toplandığını gösterir.")
-                        MetricRow(title: "Tepe seviye",
+                                  explanation: "The power-weighted average frequency. A higher value means more of the power is at higher frequencies.")
+                        MetricRow(title: "Peak level",
                                   value: Text("\(LevelSummary.decibels(measurement.peak), format: decimal) dBFS"),
-                                  explanation: "Ölçümdeki en büyük mutlak dijital örnek seviyesi.")
-                        MetricRow(title: "Spektral düzlük",
+                                  explanation: "The level of the largest absolute digital sample in the measurement.")
+                        MetricRow(title: "Spectral flatness",
                                   // Tonal machines yield values many orders of magnitude below 0.001 (e.g. 1.9e-11),
                                   // which are unreadable as decimals. The exact value stays in the stored fingerprint.
                                   value: analysis.medians.flatness < 0.001
                                       ? Text("< \(0.001, format: .number)")
                                       : Text(analysis.medians.flatness, format: .number.precision(.significantDigits(2))),
-                                  explanation: "Sıfıra yakın değerler belirgin tonları, bire yakın değerler daha eşit dağılmış gücü gösterir.")
-                        MetricRow(title: "Tepe faktörü",
+                                  explanation: "Values near zero indicate distinct tones. Values near one indicate more evenly spread power.")
+                        MetricRow(title: "Crest factor",
                                   value: Text(analysis.medians.crestFactor, format: decimal),
-                                  explanation: "Bir pencerenin en yüksek mutlak örnek değerinin RMS değerine oranı. Burada pencerelerin ortancası gösterilir.")
+                                  explanation: "The ratio of a window’s largest absolute sample to its RMS value. The median across windows is shown.")
                         sourceLine
                         if let versions = fingerprint?.resolvedVersions {
-                            Text("Analiz sürümü · özellik \(versions.features) · FFT \(versions.fft) · kalite \(versions.quality)")
+                            Text("Analysis version · features \(versions.features) · FFT \(versions.fft) · quality \(versions.quality)")
                                 .font(.footnote)
                                 .foregroundStyle(MWTheme.muted)
                         }
                     }
                     .padding(.top, 12)
                 } label: {
-                    MWDisclosureLabel(title: "Gelişmiş ölçüm bilgileri")
+                    MWDisclosureLabel(title: "Advanced details")
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(MWTheme.surface, in: RoundedRectangle(cornerRadius: 18))
             } else {
-                Label("Eski seviye ölçümü", systemImage: "clock.arrow.circlepath")
+                Label("Older level measurement", systemImage: "clock.arrow.circlepath")
                     .font(.headline)
-                Text("Bu ölçüm yalnızca dijital seviye içerir. Spektral referans ilerlemesine dahil edilmez.")
+                Text("This measurement contains only a digital level. It does not count toward your references.")
                     .foregroundStyle(MWTheme.muted)
-                Text("Tepe \(LevelSummary.decibels(measurement.peak), format: decimal) dBFS")
+                Text("Peak \(LevelSummary.decibels(measurement.peak), format: decimal) dBFS")
                 sourceLine
             }
         }
-        .navigationTitle("Ölçüm ayrıntısı")
+        .navigationTitle("Measurement details")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("Ölçümü sil", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+                Button("Delete measurement", systemImage: "trash", role: .destructive) { confirmingDelete = true }
             }
         }
-        .alert("Ölçüm silinsin mi?", isPresented: $confirmingDelete) {
-            Button("Sil", role: .destructive) {
+        .alert("Delete this measurement?", isPresented: $confirmingDelete) {
+            Button("Delete", role: .destructive) {
                 deleteOnDisappear = true
                 dismiss()
             }
-            Button("Vazgeç", role: .cancel) {}
+            Button("Cancel", role: .cancel) {}
         } message: {
             if measurement.isReference {
-                Text("Bu bir referans. Silersen yerine yeni referans alman gerekir ve önceki karşılaştırmalar görünmeyebilir.")
+                Text("This is a reference. If you delete it, you’ll need to take a new one, and earlier comparisons may no longer appear.")
             } else {
-                Text("Bu ölçüm kalıcı olarak silinir.")
+                Text("This measurement will be permanently deleted.")
             }
         }
         .onDisappear {
@@ -134,7 +134,7 @@ struct MeasurementDetailView: View {
     /// The demo is already named in the header, so demo rows only show the sample rate here.
     @ViewBuilder private var sourceLine: some View {
         if measurement.isDemo {
-            Text("Örnekleme hızı · \(measurement.sampleRate, format: .number) Hz")
+            Text("Sample rate · \(measurement.sampleRate, format: .number) Hz")
         } else {
             Text("\(measurement.inputName) · \(measurement.sampleRate, format: .number) Hz")
         }
@@ -166,10 +166,10 @@ private struct MetricRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("\(String(localized: title)) hakkında bilgi"))
+            .accessibilityLabel(Text("About \(String(localized: title))"))
         }
         .alert(Text(title), isPresented: $showingInfo) {
-            Button("Tamam", role: .cancel) {}
+            Button("OK", role: .cancel) {}
         } message: {
             Text(explanation)
         }
@@ -194,7 +194,7 @@ struct BandComparison {
 
         var differenceText: String {
             let points = differencePoints.formatted(.number.sign(strategy: .always()).precision(.fractionLength(1)))
-            return String(localized: "\(points) puan")
+            return String(localized: "\(points) pts")
         }
 
         var referenceText: String { Self.percent(reference) }
@@ -266,8 +266,8 @@ struct ReferenceComparisonCard: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Karşılaştırma yok").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                Text("Bu ölçümden önce aynı kademede ve aynı mikrofonla alınmış üç referans gerekir.")
+                Text("No comparison").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                Text("A comparison needs three earlier references taken at the same speed with the same microphone.")
                     .foregroundStyle(MWTheme.muted)
             }
             .mwCard()
@@ -277,19 +277,19 @@ struct ReferenceComparisonCard: View {
     private func headline(_ comparison: BandComparison) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if let top = comparison.largestDifferences.first {
-                Text("En belirgin değişim").font(.subheadline)
+                Text("Biggest change").font(.subheadline)
                 Text(top.rangeText)
                     .font(.largeTitle.bold())
                     .foregroundStyle(MWTheme.coral)
-                Text(top.differencePoints > 0 ? "Bu aralığın sesteki payı arttı." : "Bu aralığın sesteki payı azaldı.")
+                Text(top.differencePoints > 0 ? "This range makes up more of the sound." : "This range makes up less of the sound.")
                     .font(.title3.weight(.semibold))
-                Text("Referans \(top.referenceText) · Şimdi \(top.measuredText)")
+                Text("Reference \(top.referenceText) · Now \(top.measuredText)")
                     .font(.subheadline.monospacedDigit())
             } else {
-                Text("Belirgin fark yok").font(.largeTitle.bold())
-                Text("Frekans dağılımı referansla aynı görünüyor.").font(.title3.weight(.semibold))
+                Text("No clear difference").font(.largeTitle.bold())
+                Text("The frequency distribution looks the same as the reference.").font(.title3.weight(.semibold))
             }
-            Text("Küçük farklar aynı fanın iki ölçümü arasında da oluşabilir.")
+            Text("Small differences can also occur between two measurements of the same fan.")
                 .font(.footnote)
                 .opacity(0.8)
         }
@@ -304,11 +304,11 @@ struct ReferenceComparisonCard: View {
     private func changes(_ comparison: BandComparison) -> some View {
         let largest = comparison.largestDifferences.map { abs($0.differencePoints) }.max() ?? 1
         return VStack(alignment: .leading, spacing: 14) {
-            Text("En çok değişen aralıklar").font(.headline).accessibilityAddTraits(.isHeader)
+            Text("Ranges that changed most").font(.headline).accessibilityAddTraits(.isHeader)
             ForEach(comparison.largestDifferences) { band in
                 BandChangeRow(band: band, largest: largest)
             }
-            Text("Puan, aralığın toplam sesteki yüzde payının ne kadar değiştiğini gösterir.")
+            Text("Points (pts) show how much the range’s percentage share of the total sound changed.")
                 .font(.footnote)
                 .foregroundStyle(MWTheme.muted)
         }
@@ -317,7 +317,7 @@ struct ReferenceComparisonCard: View {
 
     private func chart(_ comparison: BandComparison) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Sesin frekanslara dağılımı").font(.headline).accessibilityAddTraits(.isHeader)
+            Text("Sound by frequency").font(.headline).accessibilityAddTraits(.isHeader)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 18) { legend }
                 VStack(alignment: .leading, spacing: 6) { legend }
@@ -325,21 +325,21 @@ struct ReferenceComparisonCard: View {
             // The thick measured line is drawn first so the thinner dashed reference stays
             // visible on top where both coincide.
             Chart(comparison.bands) { band in
-                LineMark(x: .value("Frekans (Hz)", band.centerHz),
-                         y: .value("Enerji payı (%)", band.measured * 100),
-                         series: .value("Ölçüm", "Yeni ölçüm"))
+                LineMark(x: .value("Frequency (Hz)", band.centerHz),
+                         y: .value("Energy share (%)", band.measured * 100),
+                         series: .value("Measurement", "New measurement"))
                 .foregroundStyle(MWTheme.coral)
                 .lineStyle(StrokeStyle(lineWidth: 3))
-                LineMark(x: .value("Frekans (Hz)", band.centerHz),
-                         y: .value("Enerji payı (%)", band.reference * 100),
-                         series: .value("Ölçüm", "Referans"))
+                LineMark(x: .value("Frequency (Hz)", band.centerHz),
+                         y: .value("Energy share (%)", band.reference * 100),
+                         series: .value("Measurement", "Reference"))
                 .foregroundStyle(MWTheme.ink)
                 .lineStyle(StrokeStyle(lineWidth: 2, dash: [5, 4]))
             }
             // Limit the log axis to the analysed band range so no empty decade is drawn.
             .chartXScale(domain: comparison.frequencyRange, type: .log)
             .chartXAxis {
-                // Fewer ticks at accessibility sizes so "1.000" is not truncated.
+                // Fewer ticks at accessibility sizes so "1,000" is not truncated.
                 AxisMarks(values: dynamicTypeSize.isAccessibilitySize
                           ? [100, 1_000] : [100, 300, 1_000, 3_000]) {
                     AxisGridLine()
@@ -347,21 +347,21 @@ struct ReferenceComparisonCard: View {
                     AxisValueLabel()
                 }
             }
-            .chartXAxisLabel("Frekans (Hz)")
-            .chartYAxisLabel("Pay (%)")
+            .chartXAxisLabel("Frequency (Hz)")
+            .chartYAxisLabel("Share (%)")
             // Grows with Dynamic Type so larger axis labels do not squeeze the plot area.
             .frame(height: min(chartHeight, 320))
             // The automatic audio graph bins the log axis linearly, which misdescribes the
             // chart; describe it per frequency band instead.
             .accessibilityChartDescriptor(BandComparisonChartDescriptor(comparison: comparison))
-            .accessibilityLabel("Referans ve yeni ölçümün enerji payları")
+            .accessibilityLabel("Energy shares of the reference and the new measurement")
         }
         .mwCard()
     }
 
     @ViewBuilder private var legend: some View {
-        legendItem("Yeni ölçüm", color: MWTheme.coral, style: StrokeStyle(lineWidth: 3))
-        legendItem("Referans", color: MWTheme.ink, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
+        legendItem("New measurement", color: MWTheme.coral, style: StrokeStyle(lineWidth: 3))
+        legendItem("Reference", color: MWTheme.ink, style: StrokeStyle(lineWidth: 2, dash: [5, 4]))
     }
 
     private func legendItem(_ title: LocalizedStringKey, color: Color, style: StrokeStyle) -> some View {
@@ -402,7 +402,7 @@ private struct BandChangeRow: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(band.rangeText))
-        .accessibilityValue(Text("\(increased ? String(localized: "Arttı") : String(localized: "Azaldı")), \(band.differenceText)"))
+        .accessibilityValue(Text("\(increased ? String(localized: "Increased") : String(localized: "Decreased")), \(band.differenceText)"))
     }
 
     private func icon(_ increased: Bool) -> some View {
@@ -425,18 +425,18 @@ struct BandComparisonChartDescriptor: AXChartDescriptorRepresentable {
         }
         let percent = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1))
         let maxShare = comparison.bands.map { max($0.reference, $0.measured) * 100 }.max() ?? 100
-        let xAxis = AXCategoricalDataAxisDescriptor(title: String(localized: "Frekans bandı"),
+        let xAxis = AXCategoricalDataAxisDescriptor(title: String(localized: "Frequency band"),
                                                     categoryOrder: labels)
-        let yAxis = AXNumericDataAxisDescriptor(title: String(localized: "Enerji payı (%)"),
+        let yAxis = AXNumericDataAxisDescriptor(title: String(localized: "Energy share (%)"),
                                                 range: 0...max(maxShare, 1),
-                                                gridlinePositions: []) { "%\($0.formatted(percent))" }
+                                                gridlinePositions: []) { "\($0.formatted(percent))%" }
         let reference = AXDataSeriesDescriptor(
-            name: String(localized: "Referans"), isContinuous: true,
+            name: String(localized: "Reference"), isContinuous: true,
             dataPoints: zip(labels, comparison.bands).map { AXDataPoint(x: $0, y: $1.reference * 100) })
         let measured = AXDataSeriesDescriptor(
-            name: String(localized: "Yeni ölçüm"), isContinuous: true,
+            name: String(localized: "New measurement"), isContinuous: true,
             dataPoints: zip(labels, comparison.bands).map { AXDataPoint(x: $0, y: $1.measured * 100) })
-        return AXChartDescriptor(title: String(localized: "Referans ve yeni ölçümün enerji payları"),
+        return AXChartDescriptor(title: String(localized: "Energy shares of the reference and the new measurement"),
                                  summary: nil, xAxis: xAxis, yAxis: yAxis, additionalAxes: [],
                                  series: [reference, measured])
     }

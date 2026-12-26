@@ -1,67 +1,69 @@
-# App Store Connect bilgileri · Machinery Whisper 1.0 (tr)
+# App Store Connect listing · Machinery Whisper 1.0
 
-Paket kimliği: `com.hasanhazirbulan.MachineryWhisper` · Fiyat: Ücretsiz
+Bundle ID: `com.hasanhazirbulan.MachineryWhisper` · Price: Free · App language: English
 
-| Alan | Değer |
-|---|---|
-| Ad (30) | Machinery Whisper |
-| Alt başlık (30) | Fan sesini karşılaştır |
-| Birincil kategori | Yardımcı Programlar |
-| İkincil kategori | Yok |
-| Telif hakkı | 2026 Hasan Hazırbulan |
-| Destek URL’si | https://hasanhazirbulan.github.io/machinery-whisper-site/support.html |
-| Gizlilik politikası URL’si | https://hasanhazirbulan.github.io/machinery-whisper-site/privacy.html |
+| Field | English (primary) | Turkish listing |
+|---|---|---|
+| Name (30) | Machinery Whisper | Machinery Whisper |
+| Subtitle (30) | Compare your fan’s sound | Fan sesini karşılaştır |
+| Primary category | Utilities | |
+| Copyright | 2026 Hasan Hazırbulan | |
+| Support URL | https://hasanhazirbulan.github.io/machinery-whisper-site/support.html | Same |
+| Privacy Policy URL | https://hasanhazirbulan.github.io/machinery-whisper-site/privacy.html | Same |
 
-## Tanıtım metni (170)
-Fanının sesini üç kısa ölçümle referans al. Temizlik veya bakım sonrasında hangi frekans bantlarının değiştiğini gör.
+## Promotional text (170)
+Take three short references of your fan’s sound. After cleaning or maintenance, see which frequency bands changed.
 
-## Açıklama
-Machinery Whisper, bir fanın sesini kendi önceki ölçümleriyle karşılaştırır. Temizlikten, bakımdan veya parça değişiminden sonra sesin hangi bölümünün değiştiğini gösterir.
+## Description
+Machinery Whisper compares the sound of a fan with its own earlier measurements. After cleaning, maintenance or a part change, it shows which part of the sound changed.
 
-NASIL ÇALIŞIR
-• Fanı, hız kademesini ve telefonun konumunu kaydet.
-• Aynı koşullarda 10 saniyelik üç referans al.
-• Yeni ölçümünü referansla karşılaştır ve en çok değişen frekans bantlarını gör.
+HOW IT WORKS
+• Save the fan, its speed setting and the phone position.
+• Take three 10-second references under the same conditions.
+• Compare a new measurement with the references and see the frequency bands that changed most.
 
-ÖLÇÜMDE NELER VAR
-• Canlı frekans spektrumu ve ses seviyesi
-• Baskın frekans, spektral ağırlık merkezi, RMS ve tepe değerleri
-• Referans ve yeni ölçümü birlikte gösteren grafik
-• Her fan için ölçüm geçmişi
-• Sessiz, kırpılmış veya kesintili ölçümleri reddeden kalite denetimi
+WHAT YOU GET
+• Live frequency spectrum and signal level
+• Dominant frequency, spectral centroid, RMS and peak values
+• A chart of the reference and the new measurement
+• Measurement history for each fan
+• Quality checks that reject silent, clipped or interrupted measurements
 
-GİZLİLİK
-Ses cihazında işlenir ve kaydedilmez. Hesap, reklam ve izleme yoktur. Uygulama internete veri göndermez.
+PRIVACY
+Audio is processed on your device and is never recorded. No account, ads or tracking. The app does not send data to the internet.
 
-BİLMEN GEREKENLER
-Machinery Whisper arıza teşhisi koymaz ve güvenlik kararı için kullanılmamalıdır. Sonuçlar telefonun konumundan, ortam gürültüsünden ve fan hızından etkilenir. dBFS değerleri kalibre edilmiş ses basıncı ölçümü değildir.
+GOOD TO KNOW
+Machinery Whisper does not diagnose faults and must not be used for safety decisions. Phone position, background noise and fan speed affect the results. dBFS values are not calibrated sound pressure measurements.
 
-## Anahtar kelimeler (100)
-fan,ses,spektrum,frekans,analiz,ölçüm,bakım,gürültü,fft,motor,desibel,teknisyen,atölye
+## Keywords (100)
+fan,sound,spectrum,frequency,analyzer,measure,maintenance,noise,fft,motor,decibel,technician
 
-## Uygulama gizliliği
-**Veri toplanmıyor.** Ses yalnızca cihazda işlenir, profiller ve özetler cihazda kalır. Ağ kodu ve üçüncü taraf SDK yok.
+## Turkish listing
+The Turkish listing keeps its Turkish store text and states: “Uygulamanın arayüzü İngilizcedir.” It uses the same English screenshots.
 
-## Yaş derecelendirmesi
-Bütün içerik sorularına “Yok” / “Hayır”. Tıbbi bilgi, kullanıcı içeriği paylaşımı, web erişimi, mesajlaşma ve reklam yok.
+## App Privacy
+**Data Not Collected.** Audio is processed only on the device, and profiles and summaries stay there. There is no network code and no third-party SDK.
 
-## Dışa aktarma uyumluluğu
-Şifreleme kullanılmıyor. `ITSAppUsesNonExemptEncryption = NO` pakette ayarlı.
+## Age rating
+Every content question is answered “None” or “No”. There is no medical information, sharing of user content, web access, messaging, or advertising.
 
-## İnceleme notları (App Review)
-Oturum açma gerekli: Hayır.
+## Export compliance
+No encryption is used. `ITSAppUsesNonExemptEncryption = NO` is set in the bundle.
 
-> Machinery Whisper compares the sound of a fan with earlier measurements of the same fan. The interface is in Turkish. No account or network connection is required.
+## App Review notes
+Sign-in required: No.
+
+> Machinery Whisper compares the sound of a fan with earlier measurements of the same fan. No account or network connection is required.
 >
 > How to test on a device (any steady sound source works, such as a fan or a tone played from another device):
-> 1. Tap “Fan ekle” (Add fan). Fill in the name, speed and phone position, then tap “Profili kaydet” (Save).
-> 2. Open the profile and tap “Referans al · 10 sn” (Take reference), then “1. referansı al · 10 sn” (Take reference 1). Allow microphone access. Each measurement takes 10 seconds.
+> 1. Tap “Add fan”. Fill in the fan name, speed setting and phone position, then tap “Save profile”.
+> 2. Open the fan and tap “Take reference · 10 s”, then “Take reference 1 · 10 s”. Allow microphone access. Each measurement takes 10 seconds.
 > 3. Repeat with the same button until 3 references are saved.
-> 4. Tap “Ölçümü başlat · 10 sn” (Start measurement). The result shows the comparison with the references.
+> 4. Tap “Start measurement · 10 s”. The result shows the comparison with the references.
 >
 > A measurement is rejected if the sound is too quiet or is clipped. Audio is processed in memory on the device and is never recorded or transmitted. The app does not diagnose faults.
 
 ## TestFlight
-**Beta açıklaması:** Bir fanın sesini üç referans ölçümle karşılaştıran uygulamanın ilk sürümü.
+**Beta description:** The first version of an app that compares a fan’s sound with three reference measurements.
 
-**Neler test edilmeli:** Ana sayfa, canlı ölçüm ve sonuç ekranları yenilendi. Aynı fanda üç referans ve bir karşılaştırma ölçümü alın. Ölçüm sırasında iptal, arka plana geçme, kulaklık takma ve mikrofon iznini reddetme durumlarını deneyin. Reddedilen ölçümlerde ekrandaki mesajı ve telefon modelini bildirin.
+**What to test:** The app is now in English. Take three references and one comparison measurement of the same fan. Also try cancelling, sending the app to the background, connecting headphones, and denying microphone access. If a measurement is rejected, tell us the on-screen message and your phone model.

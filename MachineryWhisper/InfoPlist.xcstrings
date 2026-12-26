@@ -1,13 +1,13 @@
 {
-  "sourceLanguage" : "tr",
+  "sourceLanguage" : "en",
   "strings" : {
     "CFBundleDisplayName" : {
       "extractionState" : "manual",
-      "localizations" : { "tr" : { "stringUnit" : { "state" : "translated", "value" : "Machinery Whisper" } } }
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Machinery Whisper" } } }
     },
     "NSMicrophoneUsageDescription" : {
       "extractionState" : "manual",
-      "localizations" : { "tr" : { "stringUnit" : { "state" : "translated", "value" : "Fan sesini önceki ölçümlerle karşılaştırmak için mikrofon kullanılır." } } }
+      "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The microphone is used to compare your fan’s sound with earlier measurements." } } }
     }
   },
   "version" : "1.0"

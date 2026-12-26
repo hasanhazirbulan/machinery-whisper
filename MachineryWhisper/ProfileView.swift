@@ -28,18 +28,18 @@ struct ProfileView: View {
                 Text(profile.name)
                     .font(.largeTitle.bold())
                     .accessibilityAddTraits(.isHeader)
-                Text("Kademe \(profile.speed)")
+                Text("Speed \(profile.speed)")
                     .foregroundStyle(MWTheme.muted)
                 ReferenceProgress(count: spectralCount)
                 if legacyCount > 0 {
-                    Text("Eski seviye referansları: \(legacyCount)")
+                    Text("Older level references: \(legacyCount)")
                         .font(.footnote)
                         .foregroundStyle(MWTheme.muted)
                 }
             }
             MeasurementInstructions(speed: profile.speed)
             VStack(alignment: .leading, spacing: 5) {
-                Text("Konum notu").font(.subheadline).foregroundStyle(MWTheme.muted)
+                Text("Phone position").font(.subheadline).foregroundStyle(MWTheme.muted)
                 Text(profile.position).font(.body.weight(.medium))
             }
             MeasurementHistory(profile: profile)
@@ -50,33 +50,33 @@ struct ProfileView: View {
                     MeasurementView(profile: profile)
                 } label: {
                     if spectralCount < FanProfile.referenceGoal {
-                        Text("Referans al · \(Int(MeasurementCapture.standardDuration)) sn")
+                        Text("Take reference · \(Int(MeasurementCapture.standardDuration)) s")
                     } else {
-                        Text("Ölçümü başlat · \(Int(MeasurementCapture.standardDuration)) sn")
+                        Text("Start measurement · \(Int(MeasurementCapture.standardDuration)) s")
                     }
                 }
                 .buttonStyle(MWActionStyle())
             }
         }
-        .navigationTitle("Profil")
+        .navigationTitle("Profile")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Menu("Profil işlemleri", systemImage: "ellipsis.circle") {
-                    Button("Düzenle", systemImage: "pencil") { editing = true }
-                    Button("Profili sil", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+                Menu("Profile actions", systemImage: "ellipsis.circle") {
+                    Button("Edit", systemImage: "pencil") { editing = true }
+                    Button("Delete profile", systemImage: "trash", role: .destructive) { confirmingDelete = true }
                 }
             }
         }
         .sheet(isPresented: $editing) { FanFormView(profile: profile) }
-        .alert("Profil silinsin mi?", isPresented: $confirmingDelete) {
-            Button("Sil", role: .destructive) {
+        .alert("Delete this profile?", isPresented: $confirmingDelete) {
+            Button("Delete", role: .destructive) {
                 deleteOnDisappear = true
                 dismiss()
             }
-            Button("Vazgeç", role: .cancel) {}
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Bu profil ve bütün ölçümleri kalıcı olarak silinir.")
+            Text("This profile and all its measurements will be permanently deleted.")
         }
         // Deleted once off screen: a visible view must not read a deleted model.
         .onDisappear {
@@ -90,10 +90,10 @@ struct MeasurementInstructions: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Ölçümden önce").font(.title3.bold()).accessibilityAddTraits(.isHeader)
-            step(1, "Fanı “\(speed)” kademesinde çalıştır.")
-            step(2, "Telefonu aynı konuma, aynı yönde ve aynı uzaklıkta koy.")
-            step(3, "Ortam sessizken başla.")
+            Text("Before you measure").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            step(1, "Run the fan at speed “\(speed)”.")
+            step(2, "Place the phone in the same position, direction, and distance.")
+            step(3, "Start when the surroundings are quiet.")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
@@ -130,7 +130,7 @@ struct ReferenceProgress: View {
                 }
             }
             .accessibilityHidden(true)
-            Text(count >= goal ? "Referans hazır" : "\(count) / \(goal) referans")
+            Text(count >= goal ? "References ready" : "\(count) of \(goal) references")
                 .font(.subheadline.weight(.semibold))
         }
     }
@@ -144,9 +144,9 @@ private struct MeasurementHistory: View {
         // Decoded once for the whole list; `BandComparison` keeps only the comparable ones per row.
         let references = profile.spectralReferences(isDemo: AudioSource.isDemo)
         VStack(alignment: .leading, spacing: 12) {
-            Text("Geçmiş").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text("History").font(.title2.bold()).accessibilityAddTraits(.isHeader)
             if measurements.isEmpty {
-                Text("Henüz ölçüm yok.").foregroundStyle(MWTheme.muted)
+                Text("No measurements yet.").foregroundStyle(MWTheme.muted)
             } else {
                 LazyVStack(spacing: 0) {
                     ForEach(measurements) { measurement in
@@ -193,13 +193,13 @@ private struct MeasurementRow: View {
     }
 
     private func title(_ fingerprint: AcousticFingerprint?) -> Text {
-        guard let fingerprint else { return Text("Eski seviye ölçümü") }
-        if measurement.isReference { return Text("Referans") }
+        guard let fingerprint else { return Text("Older level measurement") }
+        if measurement.isReference { return Text("Reference") }
         guard let top = BandComparison(measurement: fingerprint, references: references)?.largestDifferences.first else {
-            return Text("Ölçüm")
+            return Text("Measurement")
         }
         return Text(verbatim: "\(top.rangeText) \(top.differencePoints > 0 ? "↑" : "↓")")
-            .accessibilityLabel(Text("En belirgin değişim \(top.rangeText), \(top.differenceText)"))
+            .accessibilityLabel(Text("Biggest change \(top.rangeText), \(top.differenceText)"))
     }
 }
 
@@ -211,13 +211,13 @@ private struct ReferenceSavedCard: View {
     var body: some View {
         let remaining = max(0, FanProfile.referenceGoal - count)
         VStack(alignment: .leading, spacing: 14) {
-            Text(remaining == 0 ? "Referans hazır" : "\(count). referans kaydedildi")
+            Text(remaining == 0 ? "References ready" : "Reference \(count) saved")
                 .font(.largeTitle.bold())
                 .accessibilityAddTraits(.isHeader)
             SpectrumTrace(shares: shares).frame(height: 72)
             Text(remaining == 0
-                 ? "Fan temizlendiğinde, bakım gördüğünde veya sesi farklı geldiğinde yeni bir ölçüm al."
-                 : "Hiçbir şeyi değiştirmeden \(remaining) referans daha al.")
+                 ? "Measure again after the fan is cleaned or serviced, or when it sounds different."
+                 : "Keep everything the same and take \(remaining) more.")
                 .font(.body.weight(.medium))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -249,34 +249,34 @@ private struct MeasurementView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             MWBottomBar {
                 if let task {
-                    Button("Ölçümü iptal et") { task.cancel() }
+                    Button("Cancel measurement") { task.cancel() }
                         .buttonStyle(MWActionStyle(secondary: true))
                 } else {
                     if permissionDenied, let settings = URL(string: UIApplication.openSettingsURLString) {
-                        Button("Ayarları aç") { openURL(settings) }.buttonStyle(MWActionStyle(secondary: true))
+                        Button("Open Settings") { openURL(settings) }.buttonStyle(MWActionStyle(secondary: true))
                     }
                     Button(action: start) {
                         if permissionDenied {
-                            Text("Tekrar dene")
+                            Text("Try again")
                         } else if profile.spectralReferenceCount < FanProfile.referenceGoal {
-                            Text("\(profile.spectralReferenceCount + 1). referansı al · \(Int(capture.duration)) sn")
+                            Text("Take reference \(profile.spectralReferenceCount + 1) · \(Int(capture.duration)) s")
                         } else if let result, !result.isReference {
-                            Text("Tekrar ölç · \(Int(capture.duration)) sn")
+                            Text("Measure again · \(Int(capture.duration)) s")
                         } else {
-                            Text("Ölçümü başlat · \(Int(capture.duration)) sn")
+                            Text("Start measurement · \(Int(capture.duration)) s")
                         }
                     }
                     .buttonStyle(MWActionStyle())
                 }
             }
         }
-        .navigationTitle("Ölçüm")
+        .navigationTitle("Measurement")
         .navigationBarTitleDisplayMode(.inline)
         .onDisappear { task?.cancel() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background, let task {
                 task.cancel()
-                message = "Uygulama arka plana geçti. Ölçümü yeniden başlat."
+                message = "The app went to the background. Start the measurement again."
             }
         }
     }
@@ -284,7 +284,7 @@ private struct MeasurementView: View {
     @ViewBuilder private var preparationAndResult: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(profile.name).font(.title.bold()).accessibilityAddTraits(.isHeader)
-            Text("Kademe \(profile.speed)").foregroundStyle(MWTheme.muted)
+            Text("Speed \(profile.speed)").foregroundStyle(MWTheme.muted)
             if result == nil { ReferenceProgress(count: profile.spectralReferenceCount) }
             DemoNotice()
         }
@@ -307,13 +307,13 @@ private struct MeasurementView: View {
             NavigationLink {
                 MeasurementDetailView(measurement: result, profile: profile) { self.result = nil }
             } label: {
-                Text("Ölçüm ayrıntısını aç")
+                Text("View measurement details")
             }
             .buttonStyle(MWActionStyle(secondary: true))
         } else {
             MeasurementInstructions(speed: profile.speed)
             VStack(alignment: .leading, spacing: 5) {
-                Text("Konum notu").font(.subheadline).foregroundStyle(MWTheme.muted)
+                Text("Phone position").font(.subheadline).foregroundStyle(MWTheme.muted)
                 Text(profile.position).font(.body.weight(.medium))
             }
         }
@@ -342,13 +342,13 @@ private struct MeasurementView: View {
                 do {
                     try context.save()
                     result = measurement
-                    AccessibilityNotification.Announcement(String(localized: "Ölçüm kaydedildi.")).post()
+                    AccessibilityNotification.Announcement(String(localized: "Measurement saved.")).post()
                 } catch {
                     context.rollback()
-                    message = "Ölçüm kaydedilemedi. Tekrar dene."
+                    message = "Couldn’t save the measurement. Try again."
                 }
             } catch is CancellationError {
-                if message == nil { message = "Ölçüm iptal edildi." }
+                if message == nil { message = "Measurement cancelled." }
             } catch {
                 if let failure = error as? CaptureError { capture.noteRejection(failure) }
                 show(error)
@@ -361,22 +361,22 @@ private struct MeasurementView: View {
         switch error as? CaptureError {
         case .permission:
             permissionDenied = true
-            message = "Mikrofon izni gerekli. Ayarlar’dan izin verip tekrar dene."
-        case .microphone: message = "Dahili mikrofon doğrulanamadı. Ses aksesuarlarını çıkarıp tekrar dene."
-        case .profileInput: message = "Ses girişi bu profilin kayıtlarıyla eşleşmiyor. Bu giriş için yeni bir profil aç."
-        case .inputChanged: message = "Ses girişi değişti. Aynı telefon ve mikrofonla tekrar dene."
-        case .interrupted: message = "Ölçüm kesildi. Hazır olduğunda tekrar başlat."
-        case .silence: message = "Ses seviyesi çok düşük. Fanı ve telefonun konumunu kontrol edip tekrar dene."
-        case .clipping: message = "Ses giriş sınırını aştı. Telefonu uzaklaştır ve yeni konumu bir profile kaydet."
-        case .sampleRate: message = "Bu örnekleme hızı desteklenmiyor. Ses aksesuarlarını çıkarıp dahili mikrofonla tekrar dene."
-        case .insufficientFrames: message = "Analiz için yeterli ses alınamadı. Fanın aynı kademede çalıştığından emin olup tekrar dene."
-        case .missingBuffers: message = "Ölçüm sırasında ses örnekleri eksildi. Uygulamayı açık tutup tekrar dene."
-        case .invalidSamples: message = "Ses verisi analiz edilemedi. Mikrofon bağlantısını kontrol edip tekrar dene."
-        case .formatChanged: message = "Ses biçimi ölçüm sırasında değişti. Ses aksesuarlarını çıkarıp ölçümü yeniden başlat."
-        case .discontinuity: message = "Ses akışında kesinti veya tekrar eden veri algılandı. Diğer ses uygulamalarını kapatıp tekrar dene."
-        case .timestampUnavailable: message = "Ses akışının sürekliliği doğrulanamadı. Uygulamayı kapatıp yeniden açarak tekrar dene."
-        case .inputFormat: message = "Mikrofonun ses biçimi desteklenmiyor. Ses aksesuarlarını çıkarıp tekrar dene."
-        case .incomplete, nil: message = "Ses örnekleri tamamlanamadı. Tekrar dene."
+            message = "Microphone access is required. Allow it in Settings and try again."
+        case .microphone: message = "Couldn’t verify the built-in microphone. Disconnect audio accessories and try again."
+        case .profileInput: message = "The audio input doesn’t match this profile’s measurements. Create a new profile for this input."
+        case .inputChanged: message = "The audio input changed. Try again with the same phone and microphone."
+        case .interrupted: message = "The measurement was interrupted. Start again when you’re ready."
+        case .silence: message = "The sound is too quiet. Check the fan and the phone’s position, then try again."
+        case .clipping: message = "The sound exceeded the input limit. Move the phone farther away and save the new position in a profile."
+        case .sampleRate: message = "This sample rate isn’t supported. Disconnect audio accessories and try again with the built-in microphone."
+        case .insufficientFrames: message = "There wasn’t enough sound to analyze. Make sure the fan is running at the same speed and try again."
+        case .missingBuffers: message = "Some audio samples were lost during the measurement. Keep the app open and try again."
+        case .invalidSamples: message = "The audio couldn’t be analyzed. Check the microphone and try again."
+        case .formatChanged: message = "The audio format changed during the measurement. Disconnect audio accessories and start again."
+        case .discontinuity: message = "A gap or repeated data was detected in the audio. Close other audio apps and try again."
+        case .timestampUnavailable: message = "Couldn’t verify that the audio was continuous. Close and reopen the app, then try again."
+        case .inputFormat: message = "The microphone’s audio format isn’t supported. Disconnect audio accessories and try again."
+        case .incomplete, nil: message = "The audio was incomplete. Try again."
         }
     }
 }

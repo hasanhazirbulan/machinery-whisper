@@ -19,15 +19,15 @@ struct DiagnosticsPanel: View {
                 Button {
                     UIPasteboard.general.string = diagnostics.summary
                     copied = true
-                    AccessibilityNotification.Announcement(String(localized: "Tanılama özeti kopyalandı.")).post()
+                    AccessibilityNotification.Announcement(String(localized: "Diagnostics summary copied.")).post()
                 } label: {
-                    Label(copied ? "Kopyalandı" : "Özeti kopyala", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    Label(copied ? "Copied" : "Copy summary", systemImage: copied ? "checkmark" : "doc.on.doc")
                 }
                 .buttonStyle(MWActionStyle(secondary: true))
             }
             .padding(.top, 12)
         } label: {
-            MWDisclosureLabel(title: "Geliştirici tanılaması")
+            MWDisclosureLabel(title: "Developer diagnostics")
         }
         .padding(16)
         .background(MWTheme.surface, in: RoundedRectangle(cornerRadius: 18))

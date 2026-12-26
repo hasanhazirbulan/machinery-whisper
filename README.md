@@ -15,7 +15,7 @@ After you clean a fan, service it, or replace a part, it may sound different. Ma
   <img src="docs/media/profile.png" width="24%" alt="Fan profile with instructions and measurement history">
 </p>
 
-<p align="center"><sub>Screens show the simulator’s generated sample sound. The interface is in Turkish.</sub></p>
+<p align="center"><sub>Screens show the simulator’s generated sample sound.</sub></p>
 
 ## How it works
 
@@ -55,13 +55,13 @@ flowchart LR
 - **Fingerprints.** Only a versioned numeric summary is stored. Measurements are compared only when the version, sample rate, input, and speed match.
 - **Simulator.** A deterministic generated signal replaces the microphone and goes through the same pipeline.
 
-The formulas, thresholds, and known limits are in the [technical notes (Turkish)](MachineryWhisper/MWKit/Docs/DSP.md).
+The formulas, thresholds, and known limits are in the [technical notes](MachineryWhisper/MWKit/Docs/DSP.md).
 
 ## Privacy
 
 Audio is processed in memory on the device and is never recorded. The app has no account, ads, analytics, network code, or third-party dependencies.
 
-[Privacy policy](https://hasanhazirbulan.github.io/machinery-whisper-site/privacy.html) · [Support](https://hasanhazirbulan.github.io/machinery-whisper-site/support.html) (Turkish)
+[Privacy policy](https://hasanhazirbulan.github.io/machinery-whisper-site/privacy.html) · [Support](https://hasanhazirbulan.github.io/machinery-whisper-site/support.html)
 
 ## Run locally
 

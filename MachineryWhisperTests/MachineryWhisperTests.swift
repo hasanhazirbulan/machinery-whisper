@@ -79,7 +79,7 @@ struct MachineryWhisperTests {
         #expect(profile.history.count == 4)
         #expect(other.referenceCount(isDemo: true) == 0)
         #expect(other.history.isEmpty)
-        #expect(!profile.accepts(AudioInput(id: "other", name: "Diğer", sampleRate: 10, channels: 1, isDemo: true)))
+        #expect(!profile.accepts(AudioInput(id: "other", name: "Other", sampleRate: 10, channels: 1, isDemo: true)))
     }
 
     @Test func `RMS weights buffers by sample count and peak uses magnitude`() {

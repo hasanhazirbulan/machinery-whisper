@@ -10,7 +10,7 @@ struct SpectrumView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Frekans bantları")
+            Text("Frequency bands")
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
             GeometryReader { geometry in
@@ -61,7 +61,7 @@ struct SpectrumView: View {
         .padding(12)
         .background(MWTheme.surface, in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Frekans bantları")
+        .accessibilityLabel("Frequency bands")
         .accessibilityValue(accessibilitySummary)
     }
 
@@ -77,9 +77,9 @@ struct SpectrumView: View {
         let edges = configuration.bandEdges
         guard let strongest = shares.indices.max(by: { shares[$0] < shares[$1] }),
               edges.indices.contains(strongest + 1), shares[strongest] > 0 else {
-            return Text("Spektrum bekleniyor.")
+            return Text("Waiting for the spectrum.")
         }
-        return Text("En güçlü bant \(edges[strongest], format: .number.precision(.fractionLength(0))) ile \(edges[strongest + 1], format: .number.precision(.fractionLength(0))) Hz arasında.")
+        return Text("The strongest band is between \(edges[strongest], format: .number.precision(.fractionLength(0))) and \(edges[strongest + 1], format: .number.precision(.fractionLength(0))) Hz.")
     }
 }
 
@@ -214,10 +214,10 @@ struct RecordingView: View {
         let remaining = Int(ceil(max(0, capture.duration - capture.elapsed)))
         return VStack(spacing: 6) {
             Text(profileName).font(.headline).foregroundStyle(MWTheme.muted)
-            Text("\(remaining) saniye kaldı")
+            Text(remaining == 1 ? "1 second left" : "\(remaining) seconds left")
                 .font(.largeTitle.bold().monospacedDigit())
                 .accessibilityAddTraits(.updatesFrequently)
-            Text("Telefonu sabit tut.").foregroundStyle(MWTheme.muted)
+            Text("Keep the phone still.").foregroundStyle(MWTheme.muted)
             DemoNotice()
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 18) { level; frequency }
@@ -230,14 +230,14 @@ struct RecordingView: View {
     }
 
     private var level: some View {
-        Text("Seviye \(capture.liveDBFS, format: .number.precision(.fractionLength(0))) dBFS")
+        Text("Level \(capture.liveDBFS, format: .number.precision(.fractionLength(0))) dBFS")
     }
 
     @ViewBuilder private var frequency: some View {
         if let frequency = capture.spectrum?.frame.features.dominantHz {
-            Text("Baskın \(frequency, format: .number.precision(.fractionLength(0))) Hz")
+            Text("Dominant \(frequency, format: .number.precision(.fractionLength(0))) Hz")
         } else {
-            Text("Baskın frekans bekleniyor")
+            Text("Waiting for dominant frequency")
         }
     }
 }

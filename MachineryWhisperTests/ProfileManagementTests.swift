@@ -7,7 +7,7 @@ import Testing
 struct ProfileManagementTests {
     private func makeContext() throws -> (ModelContainer, FanProfile) {
         let container = try ModelContainer(for: FanProfile.self, configurations: .init(isStoredInMemoryOnly: true))
-        let profile = FanProfile(name: "Fan", speed: "2", position: "Masa")
+        let profile = FanProfile(name: "Fan", speed: "2", position: "Desk")
         container.mainContext.insert(profile)
         return (container, profile)
     }
@@ -31,13 +31,13 @@ struct ProfileManagementTests {
     @Test func deletingAProfileDeletesOnlyItsMeasurements() throws {
         let (container, profile) = try makeContext()
         let context = container.mainContext
-        let other = FanProfile(name: "Diğer", speed: "1", position: "Raf")
+        let other = FanProfile(name: "Other", speed: "1", position: "Shelf")
         context.insert(other)
         addMeasurement(to: profile, in: context)
         addMeasurement(to: other, in: context)
         try context.save()
         context.deleteAndSave(profile)
-        #expect(try context.fetch(FetchDescriptor<FanProfile>()).map(\.name) == ["Diğer"])
+        #expect(try context.fetch(FetchDescriptor<FanProfile>()).map(\.name) == ["Other"])
         #expect(try context.fetchCount(FetchDescriptor<LevelMeasurement>()) == 1)
     }
 

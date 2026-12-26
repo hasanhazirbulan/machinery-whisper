@@ -136,7 +136,7 @@ struct AcousticDSPTests {
         }
         let result = processor.snapshot()
         let elapsed = start.duration(to: clock.now)
-        print("DSP 480000 örnek ve toplama: \(elapsed)")
+        print("DSP 480000 samples and accumulation: \(elapsed)")
         #expect(result.levels.frames == 480_000)
         #expect(result.analysis?.quality.validFrames == 467)
         #expect(result.failure == nil)
@@ -263,7 +263,7 @@ struct AcousticPersistenceTests {
         let profile = try #require(reopened.mainContext.fetch(FetchDescriptor<FanProfile>()).first)
         let measurement = try #require(profile.measurements.first { $0.fingerprint?.id == identifier })
         let fingerprint = try #require(measurement.fingerprint)
-        #expect(profile.name == "Eski fan")
+        #expect(profile.name == "Old fan")
         #expect(measurement.profile?.persistentModelID == profile.persistentModelID)
         #expect(fingerprint.machineName == profile.name)
         #expect(fingerprint.operatingSpeed == "2")
@@ -279,7 +279,7 @@ struct AcousticPersistenceTests {
     @Test func invalidResultsCannotBecomeReferencesAndOnlyThreeAreCounted() throws {
         let container = try ModelContainer(for: FanProfile.self, configurations: .init(isStoredInMemoryOnly: true))
         let context = container.mainContext
-        let profile = FanProfile(name: "Fan", speed: "1", position: "Tezgâh")
+        let profile = FanProfile(name: "Fan", speed: "1", position: "Workbench")
         context.insert(profile)
         let valid = try makeResult()
         var invalid = valid
@@ -304,7 +304,7 @@ struct AcousticPersistenceTests {
         }
         #expect(profile.spectralReferenceCount(isDemo: true) == 3)
         #expect(profile.spectralReferenceCount(isDemo: false) == 0)
-        let other = FanProfile(name: "Diğer", speed: "1", position: "Tezgâh")
+        let other = FanProfile(name: "Other", speed: "1", position: "Workbench")
         context.insert(other)
         #expect(other.spectralReferenceCount(isDemo: true) == 0)
     }
@@ -312,7 +312,7 @@ struct AcousticPersistenceTests {
     @Test func demoAndDeviceMeasurementsStayIsolated() throws {
         let container = try ModelContainer(for: FanProfile.self, configurations: .init(isStoredInMemoryOnly: true))
         let context = container.mainContext
-        let profile = FanProfile(name: "Fan", speed: "2", position: "Tezgâh")
+        let profile = FanProfile(name: "Fan", speed: "2", position: "Workbench")
         context.insert(profile)
         let demo = try makeResult()
         let device = CaptureResult(input: .init(id: "mic", name: "iPhone Mikrofonu", sampleRate: 48_000,
@@ -340,7 +340,7 @@ struct AcousticPersistenceTests {
     @Test func tamperedOrMismatchedFingerprintsAreNotReferences() throws {
         let container = try ModelContainer(for: FanProfile.self, configurations: .init(isStoredInMemoryOnly: true))
         let context = container.mainContext
-        let profile = FanProfile(name: "Fan", speed: "1", position: "Tezgâh")
+        let profile = FanProfile(name: "Fan", speed: "1", position: "Workbench")
         context.insert(profile)
         let measurement = try profile.makeSpectralMeasurement(from: makeResult())
         context.insert(measurement)
@@ -422,7 +422,7 @@ struct AcousticPersistenceTests {
     private func writeLegacyStore(at url: URL) throws {
         let container = try ModelContainer(for: LegacyModels.FanProfile.self, configurations: ModelConfiguration(url: url))
         let context = container.mainContext
-        let profile = LegacyModels.FanProfile(name: "Eski fan", speed: "2", position: "Tezgâh")
+        let profile = LegacyModels.FanProfile(name: "Old fan", speed: "2", position: "Workbench")
         let measurement = LegacyModels.LevelMeasurement()
         context.insert(profile)
         context.insert(measurement)

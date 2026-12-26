@@ -238,10 +238,10 @@ struct SampleRateTests {
 
     @Test @MainActor func unsupportedDeviceRateCannotBecomeAFingerprint() throws {
         let container = try ModelContainer(for: FanProfile.self, configurations: .init(isStoredInMemoryOnly: true))
-        let profile = FanProfile(name: "Fan", speed: "1", position: "Masa")
+        let profile = FanProfile(name: "Fan", speed: "1", position: "Desk")
         container.mainContext.insert(profile)
         let result = try Fixtures.result()
-        let device = CaptureResult(input: .init(id: "mic", name: "Mikrofon", sampleRate: 22_050, channels: 1, isDemo: false),
+        let device = CaptureResult(input: .init(id: "mic", name: "Microphone", sampleRate: 22_050, channels: 1, isDemo: false),
                                    levels: result.levels, duration: result.duration, analysis: result.analysis)
         #expect(throws: CaptureError.sampleRate) { try profile.makeSpectralMeasurement(from: device) }
     }
@@ -300,7 +300,7 @@ private final class ScriptedSource: MeasurementSource {
 struct VersioningTests {
     @Test func phase2FingerprintIsJudgedByItsOwnPolicyNotTheCurrentOne() throws {
         let container = try ModelContainer(for: FanProfile.self, configurations: .init(isStoredInMemoryOnly: true))
-        let profile = FanProfile(name: "Fan", speed: "1", position: "Masa")
+        let profile = FanProfile(name: "Fan", speed: "1", position: "Desk")
         container.mainContext.insert(profile)
         let result = try Fixtures.result()
         let analysis = try #require(result.analysis)
@@ -361,7 +361,7 @@ struct VersioningTests {
 
     @Test func unknownVersionsAreNotReadButStayInHistory() throws {
         let container = try ModelContainer(for: FanProfile.self, configurations: .init(isStoredInMemoryOnly: true))
-        let profile = FanProfile(name: "Fan", speed: "1", position: "Masa")
+        let profile = FanProfile(name: "Fan", speed: "1", position: "Desk")
         container.mainContext.insert(profile)
         let analysis = try #require(try Fixtures.result().analysis)
         for versions in [AnalysisVersions(schema: 2, features: 2, fft: 1, quality: 2),
@@ -384,7 +384,7 @@ struct VersioningTests {
 
     @Test func incompatibleFingerprintsAreNeverComparedTogether() throws {
         let container = try ModelContainer(for: FanProfile.self, configurations: .init(isStoredInMemoryOnly: true))
-        let profile = FanProfile(name: "Fan", speed: "1", position: "Masa")
+        let profile = FanProfile(name: "Fan", speed: "1", position: "Desk")
         container.mainContext.insert(profile)
         let first = try profile.makeSpectralMeasurement(from: Fixtures.result())
         container.mainContext.insert(first)
@@ -430,11 +430,11 @@ struct FingerprintCacheTests {
         #expect(cache.statistics.hits == 1)
         // An updated payload is a different key: never a stale value.
         let renamed = AcousticFingerprint(id: fingerprint.id, timestamp: fingerprint.timestamp, input: fingerprint.input,
-                                          machineName: "Yeni ad", operatingSpeed: fingerprint.operatingSpeed,
+                                          machineName: "New name", operatingSpeed: fingerprint.operatingSpeed,
                                           duration: fingerprint.duration, version: fingerprint.version,
                                           analysis: fingerprint.analysis, versions: fingerprint.versions,
                                           qualityDecision: fingerprint.qualityDecision)
-        #expect(cache.fingerprint(for: try JSONEncoder().encode(renamed))?.machineName == "Yeni ad")
+        #expect(cache.fingerprint(for: try JSONEncoder().encode(renamed))?.machineName == "New name")
         #expect(cache.statistics.decodes == 2)
         // Corrupt payloads are cached as failures, too.
         #expect(cache.fingerprint(for: Data("{}".utf8)) == nil)
@@ -460,7 +460,7 @@ struct FingerprintCacheTests {
     @Test func rowUpdatesAndDeletionAreReflectedImmediately() throws {
         let container = try ModelContainer(for: FanProfile.self, configurations: .init(isStoredInMemoryOnly: true))
         let context = container.mainContext
-        let profile = FanProfile(name: "Fan", speed: "1", position: "Masa")
+        let profile = FanProfile(name: "Fan", speed: "1", position: "Desk")
         context.insert(profile)
         let measurement = try profile.makeSpectralMeasurement(from: Fixtures.result())
         context.insert(measurement)
@@ -469,7 +469,7 @@ struct FingerprintCacheTests {
         #expect(profile.spectralReferenceCount(isDemo: true) == 1)
 
         // Row metadata change: checked on every access, not cached.
-        measurement.inputID = "başka"
+        measurement.inputID = "other"
         #expect(measurement.fingerprint == nil)
         #expect(profile.spectralReferenceCount(isDemo: true) == 0)
         measurement.inputID = "demo"
@@ -519,7 +519,7 @@ struct FingerprintCacheTests {
                 for data in payloads { _ = cache.fingerprint(for: data) }
             }
         }
-        print("Parmak izi erişimi, 300 kayıt × \(renders) görünüm: önbelleksiz \(uncached), önbellek doldurma \(cold), önbellekli \(warm)")
+        print("Fingerprint access, 300 records × \(renders) renders: uncached \(uncached), cache fill \(cold), cached \(warm)")
         #expect(cache.statistics.decodes == 300)
         #expect(cache.statistics.hits == 300 * renders)
         #expect(payloads.allSatisfy { cache.fingerprint(for: $0) != nil })
@@ -531,7 +531,7 @@ struct FingerprintCacheTests {
 struct DiagnosticsTests {
     @Test func summaryContainsTheRequiredFieldsAndNoIdentifiers() throws {
         var diagnostics = MeasurementDiagnostics(
-            input: .init(processingSampleRate: 48_000, sessionSampleRate: 44_100, format: "Float32 · 1 kanal · ayrık",
+            input: .init(processingSampleRate: 48_000, sessionSampleRate: 44_100, format: "Float32 · 1 channel · non-interleaved",
                          route: "MicrophoneBuiltIn", isDemo: false),
             configuration: try SpectrumConfiguration(sampleRate: 48_000))
         diagnostics.processing.processedSamples = 480_000
@@ -543,8 +543,8 @@ struct DiagnosticsTests {
         let summary = diagnostics.summary
         // Numbers are formatted for the current locale, so expectations use the same formatters.
         let rate = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(0...2))
-        for fragment in ["MicrophoneBuiltIn", "Float32", "N=2048", "480000", "tekrar 1", "sampleTime",
-                         "discontinuity", "kalite \(AnalysisVersions.current.quality)",
+        for fragment in ["MicrophoneBuiltIn", "Float32", "N=2048", "480000", "duplicate 1", "sampleTime",
+                         "discontinuity", "quality \(AnalysisVersions.current.quality)",
                          "\(48_000.0.formatted(rate)) Hz", "\(44_100.0.formatted(rate)) Hz",
                          12.5.formatted(.number.precision(.fractionLength(1)))] {
             #expect(summary.contains(fragment), "missing \(fragment)")

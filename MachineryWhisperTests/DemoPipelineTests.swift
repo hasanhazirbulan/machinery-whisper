@@ -39,11 +39,11 @@ struct DemoPipelineTests {
         #expect(capture.spectrum != nil)
         #expect(capture.diagnostics?.processing.processedSamples == 24_000)
         #expect(capture.diagnostics?.input?.isDemo == true)
-        #expect(capture.diagnostics?.outcome == "kabul edildi")
+        #expect(capture.diagnostics?.outcome == "accepted")
 
         // The persisted record is labelled as demo and never counts toward device references.
         let container = try ModelContainer(for: FanProfile.self, configurations: .init(isStoredInMemoryOnly: true))
-        let profile = FanProfile(name: "Demo fan", speed: "1", position: "Masa")
+        let profile = FanProfile(name: "Demo fan", speed: "1", position: "Desk")
         container.mainContext.insert(profile)
         let measurement = try profile.makeSpectralMeasurement(from: result)
         container.mainContext.insert(measurement)

@@ -1,131 +1,133 @@
-# Akustik ölçüm ve karşılaştırma
+# Acoustic measurement and comparison
 
-## Veri akışı
+The “Phase” labels match the names used in the code: Phase 1 stored signal levels only, Phase 2 added spectral fingerprints, and Phase 2.1 added stream integrity checks.
 
-AVAudioEngine ölçüm modunda dahili girişi doğrular. Analiz, donanımın örnekleme hızında, ilk kanalın Float32 PCM verisiyle çalışır. Faz farkı ve kanal iptali oluşmaması için kanallar karıştırılmaz. Her ölçüm, örnek sayısıyla sınırlandırılmış yaklaşık 10 saniyedir. Kaydedilen süre işlenen örnek sayısının örnekleme hızına bölümüdür.
+## Data flow
 
-Ses callback’i önceden ayrılmış 32.768 örneklik tampon belleğe kopyalar ve örnek zaman damgalarının sürekliliğini kontrol eder. Kısa kritik bölüm kopya ve sayaçlarla sınırlıdır. 10 ms zamanlayıcılı seri DSP kuyruğu her çevrimde en çok 4.096 örnek çeker. Arka planda işlem hızı giriş hızının altında kalırsa halkadaki yer aşılır ve ölçüm reddedilir. Boş tampon, devam etmeyen akış, zaman damgası boşluğu veya taşma geçerli ölçüm oluşturmaz. FFT kurulumu, pencere ve geçici diziler ölçüm süresince tekrar kullanılır. UI yaklaşık 16,7 Hz hızında, ham ses içermeyen bir anlık görüntü okur. İptalde motor ve zamanlayıcı durur ve örnekler kalıcı olarak saklanmaz.
+AVAudioEngine verifies the built-in input in measurement mode. Analysis uses Float32 PCM from the first channel at the hardware sample rate. Channels are not mixed, which avoids phase differences and cancellation. Each measurement is about 10 seconds long and is bounded by its sample count. The stored duration is the number of processed samples divided by the sample rate.
 
-Simülatör 48 kHz deterministik motor armoniklerini aynı pencerelere ve doğrulayıcıya gönderir. Test girdileri 440 Hz ve 1.000 Hz sinüs, sabit tohumlu geniş bant gürültü, sessizlik ve kırpılmış sinyal içerir. Üretim yolu yalnız gerçek mikrofonu kullanır.
+The audio callback copies into a preallocated 32,768-sample buffer and checks that sample timestamps are continuous. Its short critical section is limited to the copy and the counters. A serial DSP queue on a 10 ms timer pulls at most 4,096 samples per cycle. If processing falls behind the input, the ring runs out of space and the measurement is rejected. An empty buffer, a stalled stream, a timestamp gap, or an overflow never produces a valid measurement. The FFT setup, window, and scratch arrays are reused for the whole measurement. The UI reads a snapshot without raw audio about 16.7 times per second. Cancelling stops the engine and timer, and no samples are stored.
 
-## FFT ve bantlar
+The simulator sends deterministic 48 kHz motor harmonics through the same windows and validator. Test inputs include 440 Hz and 1,000 Hz sines, broadband noise with a fixed seed, silence, and a clipped signal. The production path uses only the real microphone.
 
-- Örnekleme hızı `fs`, pencere uzunluğu `N = 2048`, adım `H = 1024`. Tam pencereler işlenir, son kısmi pencere dışarıda kalır. Frekans çözünürlüğü `fs/N` olur. 44,1 kHz’de 21,53 Hz, 48 kHz’de 23,44 Hz.
-- Önce pencerenin aritmetik ortalaması çıkarılır. Periyodik Hann `w[n] = 0,5 − 0,5 cos(2πn/N)`. Accelerate vDSP kompleks ileri FFT uygular. Çıktının DC bölmesi sıfırlanır.
-- Tek taraflı güç `P[k] = c[k] · |X[k]|² / (N · Σw²)`. İç bölmelerde `c[k] = 2`, Nyquist’te `c[k] = 1`. Toplam güç, DC hariç pencere enerjisinin `Σw²` ile düzeltilmiş biçimidir. Birimi dijital tam ölçek genliğinin karesidir.
-- 32 bandın sınırları `e[i] = 80 · (min(8000, fs/2) / 80)^(i/32)`. Her FFT bölmesinin temsil ettiği frekans aralığı, kestiği bantlara kesişim uzunluğuna göre bölüştürülür. Her bandın göreli gücü `band gücü / analiz aralığındaki toplam güç`. Canlı ve sonuç grafiklerinin dikey ekseni `10 log10(pay)`, −60 ile 0 dB arasıdır. Bu eksen göreli gücü gösterir.
-- Baskın frekans, analiz aralığına giren gücü en yüksek bölmenin frekansıdır. Komşu bölmelerin log güçleriyle parabolik ara değerleme yapılır. Sonuç analiz aralığına sınırlandırılır. Bu değer tek başına dönme hızını vermez.
-- Ağırlık merkezi `Σ(f[k] · P_aralık[k]) / ΣP_aralık[k]` ve birimi Hz’dir. Spektral düzlük, aralığa göre ağırlıklandırılmış geometrik güç ortalamasının aritmetik güç ortalamasına oranıdır. Log ve sıfıra bölme için güç tabanı `10⁻²⁴`.
-- Pencere RMS değeri `sqrt(Σx²/N)`, tepe `max(|x|)`, tepe faktörü `tepe / RMS`. RMS ve tepe dBFS gösterimi `20 log10(max(genlik, 10⁻⁶))`. Genel ölçüm RMS ve tepe, örtüşen pencere değerlerinden bağımsız olarak her özgün örnek üzerinden hesaplanır. dBFS kalibre edilmiş ses basınç seviyesi değildir.
-- Parmak izinde her özelliğin ve 32 güç payının pencereler boyunca ortancası ile ortanca mutlak sapması saklanır. Ortanca bant paylarının toplamının 1 olması gerekmez. Saklanan değerler sonradan yeniden normalize edilmez.
+## FFT and bands
 
-## Geçerlilik ve saklama
+- Sample rate `fs`, window length `N = 2048`, hop `H = 1024`. Only full windows are processed, and a final partial window is left out. Frequency resolution is `fs/N`: 21.53 Hz at 44.1 kHz and 23.44 Hz at 48 kHz.
+- The arithmetic mean of the window is removed first. The periodic Hann window is `w[n] = 0.5 − 0.5 cos(2πn/N)`. Accelerate vDSP computes a complex forward FFT, and the DC bin of the output is set to zero.
+- One-sided power is `P[k] = c[k] · |X[k]|² / (N · Σw²)`, with `c[k] = 2` for interior bins and `c[k] = 1` at Nyquist. Total power is the window energy, excluding DC, corrected by `Σw²`. Its unit is squared digital full-scale amplitude.
+- The edges of the 32 bands are `e[i] = 80 · (min(8000, fs/2) / 80)^(i/32)`. The frequency range of each FFT bin is divided among the bands it crosses in proportion to the overlap. Each band’s relative power is `band power / total power in the analysis range`. Spectrum bars map `10 log10(share)` to a range of −60 to 0 dB, so they show relative power. The comparison chart shows shares as percentages.
+- The dominant frequency is that of the bin contributing the most power to the analysis range, refined by parabolic interpolation over the log power of its neighbors and limited to the analysis range. It does not give the rotation speed on its own.
+- The centroid is `Σ(f[k] · P_range[k]) / ΣP_range[k]`, in Hz. Spectral flatness is the range-weighted geometric mean power divided by the arithmetic mean power. A power floor of `10⁻²⁴` prevents logarithms of zero and division by zero.
+- Window RMS is `sqrt(Σx²/N)`, peak is `max(|x|)`, and crest factor is `peak / RMS`. RMS and peak are shown in dBFS as `20 log10(max(amplitude, 10⁻⁶))`. The measurement’s overall RMS and peak are computed over every original sample, independently of the overlapping windows. dBFS is not a calibrated sound pressure level.
+- The fingerprint stores the median and the median absolute deviation, across windows, of each feature and of the 32 band shares. The median shares do not have to sum to 1, and stored values are not renormalized later.
 
-| Kontrol | Geçici eşik | Politika |
+## Validity and storage
+
+| Check | Provisional threshold | Policy |
 |---|---|---|
-| Örnekleme hızı | Cihazda yalnız 44,1 ve 48 kHz, tap biçiminin hızı esas | v1, v2 |
-| Sessiz pencere | RMS < −60 dBFS | v1, v2 |
-| Aşırı sessizlik | Beklenen pencerelerin %20’sinden fazlası | v1, v2 |
-| Kırpılma | En az bir örnekte mutlak genlik ≥ 0,999 | v1, v2 |
-| Geçerli pencere | En az 8 pencere ve beklenen pencerelerin en az %80’i | v1, v2 |
-| Eksik veya geçersiz veri | Tampon kaybı, NaN, sonsuz değer, hesaplanamayan spektral pencere, kesinti ve giriş değişiminde ret | v1, v2 |
-| Süreksizlik | Zaman damgası boşluğu veya örtüşmesinde ret | v2 |
-| Tekrar eden tampon | `maximumDuplicateBuffers` = 0 | v2 |
-| Zaman damgası | En az bir geçiş doğrulanamazsa ret (`requiresVerifiedTimestamps`) | v2 |
-| Biçim değişimi | Ölçüm sırasında örnekleme hızı veya kanal sayısı değişirse ret | v2 |
+| Sample rate | On a device, only 44.1 and 48 kHz, based on the tap format’s rate | v1, v2 |
+| Silent window | RMS < −60 dBFS | v1, v2 |
+| Too much silence | More than 20% of the expected windows | v1, v2 |
+| Clipping | Absolute amplitude ≥ 0.999 in at least one sample | v1, v2 |
+| Valid windows | At least 8 windows and at least 80% of the expected windows | v1, v2 |
+| Missing or invalid data | Rejected on buffer loss, NaN, infinity, a spectral window that cannot be computed, an interruption, or an input change | v1, v2 |
+| Discontinuity | Rejected on a timestamp gap or overlap | v2 |
+| Duplicate buffers | `maximumDuplicateBuffers` = 0 | v2 |
+| Timestamps | Rejected if any transition cannot be verified (`requiresVerifiedTimestamps`) | v2 |
+| Format change | Rejected if the sample rate or channel count changes during the measurement | v2 |
 
-Bütün eşikler `MeasurementQualityValidator` içinde yapılandırılabilir. Gerçek cihazda kalibrasyon gerektiren geçici eşikler: sessizlik (−60 dBFS), aşırı sessizlik oranı (%20), geçerli pencere oranı (%80) ve sayısı (8), tekrar eden tampon sınırı (0) ve host-time toleransı (tampon süresinin yarısı, en az 1 ms). Kırpılma eşiği Float32 tam ölçek tanımından gelir. Bilinen PCM kaybı kabul edilmez. 2048 örnek pencere yakın tonları ayırma kapasitesini sınırlar. Fiziksel telefon konumundaki değişmeler akustik ölçümü etkiler.
+All thresholds can be configured in `MeasurementQualityValidator`. These provisional thresholds need calibration on real devices: silence (−60 dBFS), silence ratio (20%), valid window ratio (80%) and count (8), duplicate buffer limit (0), and host-time tolerance (half a buffer, at least 1 ms). The clipping threshold comes from the definition of Float32 full scale. Known PCM loss is never accepted. A 2,048-sample window limits how well close tones can be separated. Changes in the phone’s physical position affect the measurement.
 
-SwiftData değişikliği mevcut `LevelMeasurement` modeline isteğe bağlı parmak izi alanı ekler. Mevcut mağaza ve uygulama kimliği korunur. Parmak izi, sürümlü bir JSON özeti olarak mevcut ölçüm satırıyla tek kayıtta yazılır. Kimlik UUID’dir. Fan profili ilişkisi mevcut SwiftData ilişkisiyle, makine adı ve kademe ise ölçüm anındaki değerlerle saklanır. Faz 1 seviyeleri ve ilerlemesi geçmişte görünür. Yalnız geçerli, bu derlemenin özellik ve FFT sürümüyle üretilmiş, aynı kaynaktaki ve aynı kademedeki spektral parmak izleri spektral referans sayısına girer. Eski simülatörün 8 kHz demo kayıtları görünür kalır ve yeni 48 kHz demo referanslarını engellemez.
+The SwiftData change adds an optional fingerprint field to the existing `LevelMeasurement` model, so the existing store and app identity are kept. The fingerprint is a versioned JSON summary written in the same record as its measurement and identified by a UUID. The link to the fan profile uses the existing SwiftData relationship, while the machine name and speed are stored as they were at measurement time. Phase 1 levels and progress stay visible in history. Only valid fingerprints made with this build’s feature and FFT versions, from the same source and at the same speed, count as references. Old 8 kHz simulator demo records stay visible and do not block new 48 kHz demo references.
 
-## Karşılaştırma
+## Comparison
 
-`BandComparison`, ölçümden önce alınmış ve `FingerprintCompatibility` değeri aynı olan ilk üç referansı kullanır. Üç referans yoksa karşılaştırma üretmez. Her bandın referans değeri, üç referanstaki payın ortancasıdır. Fark, `(ölçüm payı − referans payı) × 100` olarak yüzde puanıdır. Mutlak farkı en az 0,05 puan olan en büyük üç bant gösterilir. Bu eşik yalnız gösterim içindir, istatistiksel anlamlılık sınırı değildir.
+`BandComparison` uses the first three references that were taken before the measurement and have the same `FingerprintCompatibility`. Without three references there is no comparison. Each band’s reference value is the median of its share in the three references. The difference is `(measured share − reference share) × 100`, in percentage points. Up to three bands with the largest absolute difference are shown, if that difference is at least 0.05 points. This threshold is for display only and is not a limit of statistical significance.
 
-## Faz 2.1 · Güvenilirlik
+## Phase 2.1 · Reliability
 
-### Zaman damgası bütünlüğü
+### Timestamp integrity
 
-Tap çağrısında `AVAudioTime` alanları bağımsız doğrulanır. `sampleTime` yalnız `isSampleTimeValid` doğruysa ve zaman çizelgesinin hızı PCM biçiminin hızına eşitse kullanılır. `hostTime` yalnız `isHostTimeValid` doğruysa ve sıfır değilse kullanılır. `StreamContinuityTracker` her tampon geçişini şu sırayla değerlendirir:
+The fields of `AVAudioTime` are validated independently in the tap callback. `sampleTime` is used only if `isSampleTimeValid` is true and the timeline’s rate equals the PCM format’s rate. `hostTime` is used only if `isHostTimeValid` is true and the value is not zero. `StreamContinuityTracker` evaluates each buffer transition in this order:
 
-1. İki tamponun da `sampleTime` değeri varsa yeni başlangıç `önceki başlangıç + önceki uzunluk` olmalıdır. Büyükse boşluk sayılır ve aradaki örnekler kayıp sayılır. Küçükse örtüşme sayılır. Aynı başlangıç ve uzunluk tekrar eden tampondur.
-2. Yoksa ve `hostTime` çapası varsa birikimli çerçeve muhasebesi uygulanır: `sapma = (hostTime − çapa) − çapadan beri kabul edilen örnek / fs`. `|sapma| ≤ max(1 ms, 0,5 × tampon süresi)` ise geçiş doğrulanır. Bu yedek yöntem en az yarım tamponluk kaybı yakalar, daha küçük boşlukları yakalayamaz.
-3. İkisi de yoksa geçiş “doğrulanamadı” olarak işaretlenir. v2 politikası bunu reddeder (`timestampUnavailable`). Süreksizlik hiçbir durumda sessizce kabul edilmez.
+1. If both buffers have a `sampleTime`, the new start must equal `previous start + previous length`. A larger value is a gap, and the samples in between count as lost. A smaller value is an overlap. The same start and length is a duplicate buffer.
+2. Otherwise, if there is a `hostTime` anchor, frames are accounted for cumulatively: `drift = (hostTime − anchor) − samples accepted since the anchor / fs`. The transition is verified if `|drift| ≤ max(1 ms, 0.5 × buffer duration)`. This fallback catches losses of at least half a buffer but not smaller gaps.
+3. If neither is available, the transition is marked unverified, and the v2 policy rejects it (`timestampUnavailable`). A discontinuity is never accepted silently.
 
-Ölçümün bütünlük düzeyi en zayıf geçiştir (`sampleTime` > `hostTime` > `unverified`). Bu düzey kalite kaydında saklanır. Boşluk, örtüşme veya biçim değişiminden sonra halka yeni ses kabul etmez ve DSP kuyruğu bir sonraki adımda hatayı yayınlar. Boş tampon veya eksik kanal verisi kayıp tampon sayılır.
+A measurement’s integrity level is that of its weakest transition (`sampleTime` > `hostTime` > `unverified`) and is stored in the quality record. After a gap, overlap, or format change, the ring accepts no more audio, and the DSP queue publishes the error at its next step. An empty buffer or missing channel data counts as a lost buffer.
 
-### Örnekleme hızı ve biçim
+### Sample rate and format
 
-Analiz hızı `inputNode.outputFormat(forBus: 0)` hızıdır. Tap bu biçimle kurulur, örnekler yeniden etiketlenmez ve yeniden örnekleme yapılmaz. `AVAudioSession.sampleRate` farklıysa bu meşru kabul edilir, ölçüm tap hızıyla sürer ve fark tanılamada gösterilir. Desteklenen hızlar 44,1 ve 48 kHz’dir. Diğer hızlar `sampleRate`, Float32 olmayan veya çok kanallı iç içe biçimler `inputFormat` hatası verir. FFT kurulumu, pencere ve bant ağırlıkları her ölçümde gerçek hızdan yeniden oluşturulur. Ölçüm sırasında her tamponun hızı ve kanal sayısı denetlenir. Farklılık, `AVAudioEngineConfigurationChange` veya `routeConfigurationChange` ölçümü `formatChanged` ile durdurur. Profil, farklı hızdaki bir girişi `profileInput` ile reddeder.
+The analysis rate is the rate of `inputNode.outputFormat(forBus: 0)`. The tap is installed with this format, and samples are neither relabeled nor resampled. A different `AVAudioSession.sampleRate` is treated as legitimate: the measurement continues at the tap rate, and the difference appears in diagnostics. The supported rates are 44.1 and 48 kHz. Other rates give a `sampleRate` error, and formats that are not Float32 or are interleaved with several channels give an `inputFormat` error. The FFT setup, window, and band weights are rebuilt from the actual rate for every measurement. Every buffer’s rate and channel count are checked during a measurement. A difference, an `AVAudioEngineConfigurationChange`, or a `routeConfigurationChange` stops the measurement with `formatChanged`. A profile rejects an input with a different rate with `profileInput`.
 
-### Sürümler ve tarihsel kalite
+### Versions and historical quality
 
-| Sürüm | Değer | Anlamı |
+| Version | Value | Meaning |
 |---|---|---|
-| Şema | 1 = Faz 2 (`spectrum-v1`), 2 = Faz 2.1 (`spectrum-v2`) | Parmak izi JSON yapısı |
-| Özellik | 1 | Özellik çıkarım formülleri |
-| FFT | 1 | N, H, pencere, bant sınırı formülü, normalizasyon |
-| Kalite | 1 = Faz 2 eşikleri, 2 = 1 + akış bütünlüğü | `MeasurementQualityValidator.policy(version:)` |
+| Schema | 1 = Phase 2 (`spectrum-v1`), 2 = Phase 2.1 (`spectrum-v2`) | Fingerprint JSON structure |
+| Features | 1 | Feature extraction formulas |
+| FFT | 1 | N, H, window, band edge formula, normalization |
+| Quality | 1 = Phase 2 thresholds, 2 = 1 + stream integrity | `MeasurementQualityValidator.policy(version:)` |
 
-Şema 2 parmak izi açık sürümleri ve `QualityDecision` kaydını (karar, kullanılan politikanın tam eşikleri) saklar. Şema 1 kayıtlarının sürümleri `AnalysisVersions.phase2` olarak çıkarılır. Okunan her parmak izi yalnız kendi kalite sürümünün kayıtlı politikasıyla yeniden denetlenir, güncel politikayla yeniden yorumlanmaz. Bu yalnız bozulma ve değiştirilme tespiti içindir. Kayıtlı politika dizindekiyle aynı değilse veya sürüm bilinmiyorsa kayıt geçmişte görünür kalır ama referans sayılmaz. Politika kayıtları hiçbir zaman düzenlenmez. Eşik değişikliği yeni bir sürüm gerektirir.
+Schema 2 fingerprints store explicit versions and a `QualityDecision` record containing the decision and the full thresholds of the policy used. The versions of schema 1 records are inferred as `AnalysisVersions.phase2`. Every fingerprint read is checked again only against the recorded policy of its own quality version, never against the current policy. This only detects corruption and tampering. If the stored policy differs from the one in the registry, or the version is unknown, the record stays visible in history but does not count as a reference. Policy entries are never edited, so changing a threshold requires a new version.
 
-Karşılaştırılabilirlik: `FingerprintCompatibility`, yani özellik sürümü, FFT sürümü, tam `SpectrumConfiguration`, örnekleme hızı, giriş kimliği, kanal, demo/cihaz ve kademe birebir eşit olmalıdır. `FanProfile.comparableReferences(to:)` yalnız bu kümeyi döndürür. Gelecekte özellik veya FFT sürümü değişirse eski referanslar geçmişte kalır ve yeni bir referans serisi toplanır.
+Comparability means that `FingerprintCompatibility` is identical: feature version, FFT version, the complete `SpectrumConfiguration`, sample rate, input identity, channels, demo or device, and speed. `FanProfile.comparableReferences(to:)` returns only that set. If the feature or FFT version changes in the future, old references stay in history and a new series is collected.
 
-### Önbellek
+### Cache
 
-`FingerprintCache`, çözülmüş ve tutarlılığı denetlenmiş parmak izlerini saklayan, saklanan JSON verisini anahtar olarak kullanan ve en çok 512 girdi tutan LRU önbelleğidir. Yük değişirse anahtar da değişir, bu yüzden güncellemeden sonra eski değer dönemez. Silinen satırların girdileri bir daha istenmez ve sınır aşılınca atılır. Satıra özgü alan denetimleri (sürüm etiketi, giriş, hız, kanal, demo) her erişimde yapılır. Başarısız çözümlemeler de önbelleğe alınır. Profil ekranı sayıları her çizimde bir kez hesaplar.
+`FingerprintCache` is an LRU cache of up to 512 decoded and consistency-checked fingerprints, keyed by the stored JSON. A changed payload has a different key, so an update can never return an old value. Entries of deleted rows are not requested again and are evicted when the limit is reached. Checks on row fields (version label, input, rate, channels, demo) run on every access. Failed decodes are cached too. The profile screen computes its counts once per render.
 
-### Tanılama (yalnız DEBUG)
+### Diagnostics (DEBUG only)
 
-Ölçüm ekranında “Geliştirici tanılaması” bölümü şunları gösterir: işleme ve oturum örnekleme hızı, giriş biçimi, port türü, FFT yapılandırması, işlenen örnek, pencere sayıları, tampon, eksik, tekrar, süreksizlik ve kayıp sayıları, zaman damgası düzeyi ve geçiş sayıları, geçersiz sampleTime/hostTime sayısı, biçim değişimi, tap→DSP gecikmesi (ortalama/maks), en uzun DSP adımı, sonuç ve ret nedeni, sürümler. “Özeti kopyala” bu metni panoya koyar. Metin ham ses, port UID’si veya kişisel veri içermez.
+The “Developer diagnostics” section on the measurement screen shows the processing and session sample rates, input format, port type, FFT configuration, processed samples, window counts, buffer counts (total, missing, duplicate, discontinuities, lost samples), timestamp level and transition counts, invalid sampleTime and hostTime counts, format changes, tap-to-DSP latency (average and maximum), the longest DSP step, the result and rejection reason, and versions. “Copy summary” puts this text on the clipboard. It contains no raw audio, port UID, or personal data.
 
-## Bileşenler
+## Components
 
-| Bileşen | Dosya | Görev |
+| Component | File | Responsibility |
 |---|---|---|
-| `SpectrumConfiguration` | AcousticDSP.swift | N, H, analiz aralığı, 32 log bant sınırı, örnekleme hızı doğrulaması |
-| `FFTProcessor` | AcousticDSP.swift | Ortalama çıkarma, Hann, vDSP FFT, tek taraflı güç. Tüm ara bellekler önceden ayrılır |
-| `AcousticFeatureExtractor` | AcousticDSP.swift | Bölme→bant ağırlıkları bir kez hesaplanır. Baskın frekans, merkez, düzlük, tepe faktörü, bant payları |
-| `MeasurementQualityValidator` | AcousticDSP.swift | Yapılandırılabilir eşiklerle kalite kararı |
-| `AcousticFingerprint` / `SpectralAnalysis` | AcousticDSP.swift | Sürümlü, ham ses içermeyen ölçüm özeti |
-| `PCMBuffer` | AudioProcessingService.swift | Sınırlı halka tampon, süreklilik kararı, kayıp/tekrar/biçim sayımı, gecikme |
-| `StreamContinuityTracker`, `StreamReport`, `ProcessingFormat` | StreamIntegrity.swift | sampleTime/hostTime doğrulaması, bütünlük düzeyi, tap biçimi çözümlemesi |
-| `AnalysisVersions`, `QualityDecision`, `FingerprintCompatibility` | AcousticDSP.swift | Sürüm yönetimi, saklanan kalite kararı, karşılaştırılabilirlik |
-| `FingerprintCache` | FanProfile.swift | Sınırlı, içerik adresli çözümleme önbelleği |
-| `MeasurementDiagnostics`, `DiagnosticsPanel` | StreamIntegrity.swift, DiagnosticsView.swift | DEBUG tanılaması ve kopyalanabilir özet |
-| `SpectralAccumulator` | AudioProcessingService.swift | %50 örtüşmeli pencereleme, örnek düzeyinde seviye/kırpılma, ortanca/MAD toplama |
-| `AudioProcessingService` | AudioProcessingService.swift | Seri DSP kuyruğu, kilitli anlık görüntü yayını, demo sinyal üretimi |
-| `SpectrumView`, `SpectrumTrace` | SpectrumView.swift | Sonuç spektrumu ve kartlardaki küçük ses izi |
-| `RecordingView`, `LiveDial` | SpectrumView.swift | Canlı kadran, kalan süre, dBFS, baskın frekans |
-| `BandComparison`, `ReferenceComparisonCard` | MeasurementDetailView.swift | Üç referansla bant payı karşılaştırması ve sonuç kartı |
-| `MeasurementDetailView` | MeasurementDetailView.swift | Sonuç ekranı, bilgi düğmeleri, gelişmiş ölçümler |
+| `SpectrumConfiguration` | AcousticDSP.swift | N, H, analysis range, 32 log band edges, sample rate validation |
+| `FFTProcessor` | AcousticDSP.swift | Mean removal, Hann window, vDSP FFT, one-sided power. All scratch memory is preallocated |
+| `AcousticFeatureExtractor` | AcousticDSP.swift | Bin-to-band weights computed once. Dominant frequency, centroid, flatness, crest factor, band shares |
+| `MeasurementQualityValidator` | AcousticDSP.swift | Quality decision with configurable thresholds |
+| `AcousticFingerprint`, `SpectralAnalysis` | AcousticDSP.swift | Versioned measurement summary without raw audio |
+| `PCMBuffer` | AudioProcessingService.swift | Bounded ring buffer, continuity decision, loss, duplicate, and format counts, latency |
+| `StreamContinuityTracker`, `StreamReport`, `ProcessingFormat` | StreamIntegrity.swift | sampleTime and hostTime verification, integrity level, tap format resolution |
+| `AnalysisVersions`, `QualityDecision`, `FingerprintCompatibility` | AcousticDSP.swift | Versioning, stored quality decision, comparability |
+| `FingerprintCache` | FanProfile.swift | Bounded, content-addressed decode cache |
+| `MeasurementDiagnostics`, `DiagnosticsPanel` | StreamIntegrity.swift, DiagnosticsView.swift | DEBUG diagnostics and a summary that can be copied |
+| `SpectralAccumulator` | AudioProcessingService.swift | Windowing with 50% overlap, sample-level metering and clipping, median and MAD aggregation |
+| `AudioProcessingService` | AudioProcessingService.swift | Serial DSP queue, locked snapshot publishing, demo signal generation |
+| `SpectrumView`, `SpectrumTrace` | SpectrumView.swift | Result spectrum and the small sound trace on cards |
+| `RecordingView`, `LiveDial` | SpectrumView.swift | Live dial, time left, dBFS, dominant frequency |
+| `BandComparison`, `ReferenceComparisonCard` | MeasurementDetailView.swift | Band share comparison with three references, and the result card |
+| `MeasurementDetailView` | MeasurementDetailView.swift | Measurement details, information buttons, advanced values |
 
-FFT yolu vDSP ile vektörleştirilmiştir: `vDSP_meanv`, `vDSP_vsadd`, `vDSP_vmul`, `vDSP_fft_zip`, `vDSP_zvmags`, `vDSP_vsmulD`. Parseval kontrolündeki enerji toplamları çift duyarlıkla (`vDSP_vspdp`, `vDSP_svesqD`) yapılır. Pencere kaydırma tek bir bellek kopyasıdır.
+The FFT path is vectorized with vDSP: `vDSP_meanv`, `vDSP_vsadd`, `vDSP_vmul`, `vDSP_fft_zip`, `vDSP_zvmags`, and `vDSP_vsmulD`. The energy sums for the Parseval check use double precision (`vDSP_vspdp`, `vDSP_svesqD`). Shifting the window is a single memory copy.
 
-## Doğrulama
+## Verification
 
-Swift Testing testleri; 44,1/48 kHz’de 440 Hz ve 1.000 Hz tonları (±0,15 bölme), motor harmoniklerinde temel frekans, iki tonlu ağırlık merkezi (±0,5 Hz), sinüs ve gürültüde Parseval eşitliği, DC hariç tutma, log bant eşlemesi ve Nyquist sınırı, gürültü ile ton düzlüğü, kare dalga ve sinüs tepe faktörü, NaN/sonsuz/negatif güç reddi, sessizlik, kırpılma, eksik tampon, kısmi son pencere, tampon sınırlarından bağımsız örtüşme, Faz 1 mağazasının geçişi, parmak izi kalıcılığı, bozuk veya uyumsuz parmak izinin referans sayılmaması ve demo/cihaz verisi ayrımını kapsar.
+The Swift Testing suites cover 440 Hz and 1,000 Hz tones at 44.1 and 48 kHz (±0.15 bin), the fundamental in motor harmonics, a two-tone centroid (±0.5 Hz), Parseval equality for sine and noise, DC exclusion, log band mapping and the Nyquist limit, flatness of noise and tone, crest factor of square and sine waves, and rejection of NaN, infinite, and negative power. They also cover silence, clipping, missing buffers, a partial final window, overlap that does not depend on buffer boundaries, migration of a Phase 1 store, fingerprint persistence, exclusion of corrupt or incompatible fingerprints, and separation of demo and device data.
 
-Uçtan uca demo testleri (`DemoPipelineTests`) üretimdeki yolu kısaltılmış 0,5 sn ölçümle çalıştırır: `DemoAudioSource` → `AudioProcessingService` seri kuyruğu → `SpectralAccumulator` → `MeasurementCapture` yoklaması → `FanProfile.makeSpectralMeasurement`. 440/1.000 Hz sinüs 22/22 geçerli pencere ve demo etiketli parmak izi üretir, gürültü kabul edilir, sessizlik reddedilir, kırpılma süre dolmadan reddedilir, profil girişi uyuşmazlığı kaynağı kapatır. Testlerde demo her DSP adımında sabit 2048 örnek üretir (`DemoPacing.samplesPerTick`) ve gözetim saati dondurulur (`WatchdogClock.frozen`). Bu yüzden sonuç zamanlamaya bağlı değildir ve iki çalıştırma birebir aynı analizi verir. Uygulamadaki simülatör demosu gerçek zamanlı ilerler.
+End-to-end demo tests (`DemoPipelineTests`) run the production path with measurements shortened to 0.5 s: `DemoAudioSource` → the serial queue of `AudioProcessingService` → `SpectralAccumulator` → `MeasurementCapture` polling → `FanProfile.makeSpectralMeasurement`. The 440 and 1,000 Hz sines give 22 of 22 valid windows and a fingerprint labeled as demo. Noise is accepted, silence is rejected, clipping is rejected before the time is up, and a profile input mismatch closes the source. In tests, the demo produces a fixed 2,048 samples per DSP step (`DemoPacing.samplesPerTick`) and the watchdog clock is frozen (`WatchdogClock.frozen`). The result therefore does not depend on timing, and two runs give exactly the same analysis. The simulator demo in the app runs in real time.
 
-Faz 2.1 testleri (`ReliabilityTests.swift`): sampleTime boşluk/örtüşme/tekrar sınıflaması, host-time yedeği ve toleransı, sampleTime kaybından sonra toparlanma, zaman damgası yokluğunda ret ve yapılandırılabilir gevşetme, `AVAudioTime` alanlarının bağımsız doğrulanması, halkanın süreksizlikten sonra durması, gecikme ölçümü, tap hızının oturum hızına üstünlüğü, desteklenmeyen biçimler, 44,1/48 kHz analiz, ölçüm ortasında biçim değişimi, belirlenimci gözetim saati, Faz 2 parmak izinin kendi politikasıyla değerlendirilmesi, saklanan kararın politika eşleşmesi, bilinmeyen sürümler, uyumsuz parmak izlerinin ayrılması, önbellek isabeti/LRU/güncelleme/silme ve 300 kayıtla performans ölçümü.
+The Phase 2.1 tests (`ReliabilityTests.swift`) cover sampleTime gap, overlap, and duplicate classification, the host-time fallback and its tolerance, recovery after losing sampleTime, rejection without timestamps and its configurable relaxation, independent validation of `AVAudioTime` fields, stopping the ring after a discontinuity, latency measurement, and precedence of the tap rate over the session rate. They also cover unsupported formats, analysis at 44.1 and 48 kHz, a format change during a measurement, the deterministic watchdog clock, evaluation of a Phase 2 fingerprint with its own policy, matching of the stored decision and policy, unknown versions, separation of incompatible fingerprints, cache hits, eviction, updates, and deletion, and performance with 300 records.
 
-Önbellek ölçümü (simülatör, Debug, 300 kayıt × 5 çizim = 1.500 erişim): önbelleksiz yaklaşık 59 ms (erişim başına ~40 µs), önbelleği doldurma 14 ms, önbellekli 8 ms (erişim başına ~5 µs). Bu yaklaşık 7 kat iyileşmedir.
+Cache measurement (simulator, Debug, 300 records × 5 renders = 1,500 accesses): about 59 ms without the cache (~40 µs per access), 14 ms to fill it, and 8 ms with it (~5 µs per access), or about 7 times faster.
 
-Simülatörde Debug derlemesinde 480.000 örneğin (48 kHz’de 10 sn) işlenmesi ve toplanması yaklaşık 0,19 sn sürdü. Bu, giriş hızının yaklaşık %2’sidir. Simülatörde tam 10 sn demo ölçümü 467/467 geçerli pencere, 220 Hz baskın frekans ve −15,3 dBFS RMS verdi. Canlı ekranda kadran, spektrum, kalan süre, dBFS, baskın frekans ve iptal düğmesi kaydırmadan görünür kaldı. Gerçek cihaz ve Release ölçümü yapılmadı.
+In a Debug build on the simulator, processing and aggregating 480,000 samples (10 s at 48 kHz) took about 0.19 s, or roughly 2% of the input duration. A full 10-second demo measurement gave 467 of 467 valid windows, a dominant frequency of 220 Hz, and −15.3 dBFS RMS. No measurements have been made on a physical device or in a Release build.
 
-`MicrophoneSource` içindeki `AVAudioEngine` tembel oluşturulur. SwiftUI, `@State` başlangıç değerini üst görünüm her yenilendiğinde yeniden hesaplar. Bu sayede atılan kaynak örnekleri ses motoru ayırmaz.
+The `AVAudioEngine` in `MicrophoneSource` is created lazily. SwiftUI recomputes an `@State` initial value every time the parent view updates, so lazy creation keeps discarded source instances from allocating an audio engine.
 
-Sonuç ekranında spektral düzlük 0,001’in altındaysa `< 0,001` olarak gösterilir. Tonal sinyallerde değer 10⁻¹¹ mertebesine iner ve ondalık gösterim okunamaz. Kesin değer parmak izinde saklanır.
+The result screen shows spectral flatness below 0.001 as `< 0.001`. For tonal signals the value falls to the order of 10⁻¹¹, which is unreadable as a decimal. The exact value is stored in the fingerprint.
 
-## Kalan sınırlamalar
+## Remaining limitations
 
-- Gerçek iPhone’daki `sampleTime`/`hostTime` geçerliliği, tap tampon boyutu ve host-time sapması henüz ölçülmedi. Tanılama özeti bu ölçüm için eklendi.
-- Host-time yedeği yarım tampondan küçük kayıpları yakalayamaz. Yalnız sampleTime doğrulaması örnek düzeyinde kesindir.
-- Tekrar eden tampon sınırı 0’dır. Sistem gerçekten tekrar gönderiyorsa ölçümler reddedilir. Cihaz verisiyle gözden geçirilmelidir.
-- Ölçüm bir kez başladığında biçim değişirse ölçüm durur. Yeniden kaynak ayırma bir sonraki ölçümde yapılır, ölçüm ortasında yapılmaz.
-- Önbellek anahtarı JSON verisidir. Her erişimde veri karşılaştırılır (~5 µs). Binlerce kayıtta satır kimliğiyle anahtarlama düşünülebilir.
-- Erişilebilirlik boyutlarında sabit alt çubuk `accessibility1` boyutunda büyümeyi bırakır. Etiketler uzun basışta büyük içerik görüntüleyicisinde tam boyutta görünür. Canlı satır dar alanda yalnız değerleri gösterir, VoiceOver etiketleri tamdır.
-- `.measurement` modu sistem ses işlemesini azaltır ama mikrofon frekans tepkisi cihazlar arasında farklıdır. dBFS değerleri cihazlar arasında karşılaştırılamaz.
+- The validity of `sampleTime` and `hostTime`, the tap buffer size, and host-time drift have not yet been measured on a real iPhone. The diagnostics summary was added for this.
+- The host-time fallback cannot catch losses smaller than half a buffer. Only sampleTime verification is exact at the sample level.
+- The duplicate buffer limit is 0. If the system does send duplicates, measurements are rejected. This needs review with device data.
+- If the format changes after a measurement starts, the measurement stops. Resources are allocated again for the next measurement, not in the middle of one.
+- The cache key is the JSON data, which is compared on every access (~5 µs). With thousands of records, keys based on row identity could be considered.
+- At accessibility text sizes, the pinned bottom bar stops growing at `accessibility1`. Its labels appear at full size in the Large Content Viewer on a long press.
+- `.measurement` mode reduces system audio processing, but microphone frequency response varies between devices. dBFS values cannot be compared across devices.
 
-Uygulama karşılaştırma sunar ama anomali puanı, normal/arızalı kararı veya teşhis üretmez. Bunun için saha verisi gerekir.
+The app compares measurements but gives no anomaly score, “normal” or “faulty” verdict, or diagnosis. That would require field data.
