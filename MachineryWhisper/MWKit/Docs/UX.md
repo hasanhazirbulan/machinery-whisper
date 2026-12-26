@@ -1,0 +1,3 @@
+Docs/Preview.png tasarımını uygula. MWMark, MWInk, MWPaper, MWCoral, MWMuted, MWTrack ve MWSurface kaynaklarını kullan. SwiftUI ile sistem yazı tipi, Dynamic Type ve VoiceOver kullan.
+Zemin #FFFAF0, yazı ve ölçüm kadranı #241E1C, yardımcı metin #68605B, eylem ve ilerleme #FF7544. Turuncu üzerinde koyu metin kullan. Turuncu arıza anlamına gelmez.
+Ölçüm öncesinde profilin gerçek adı, kademe, konum notu ve referans sayısını göster. Hazır olmayan profilde referans alma eylemini sun. Ölçüm sırasında halka geçen süreyi, metin kalan süreyi göstersin. Simge statik kalsın. Canlı dBFS seviyesini ayrı bir etiketle sun. İptalde veri kaydetme. Yetersiz sinyalde nedenini açıklayıp tekrar deneme sun. Sonuçta yalnız hesaplanan değerleri göster. Örnek metin ve süreleri sabit kodlama.

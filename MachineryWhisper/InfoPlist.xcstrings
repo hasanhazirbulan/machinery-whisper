@@ -1,0 +1,14 @@
+{
+  "sourceLanguage" : "tr",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "extractionState" : "manual",
+      "localizations" : { "tr" : { "stringUnit" : { "state" : "translated", "value" : "Machinery Whisper" } } }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : { "tr" : { "stringUnit" : { "state" : "translated", "value" : "Fan sesini önceki ölçümlerle karşılaştırmak için mikrofon kullanılır." } } }
+    }
+  },
+  "version" : "1.0"
+}
