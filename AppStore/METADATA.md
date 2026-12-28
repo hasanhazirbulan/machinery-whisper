@@ -67,9 +67,9 @@ Sign-in required: No.
 > 3. Repeat with the same button until 3 references are saved.
 > 4. Tap “Start measurement · 10 s”. The result shows the comparison with the references.
 >
-> A measurement is rejected if the sound is too quiet or is clipped. Audio is processed in memory on the device and is never recorded or transmitted. The app does not diagnose faults.
+> A measurement is rejected if the sound is too quiet or is heavily clipped. If the audio is briefly interrupted, the measurement starts over by itself. Audio is processed in memory on the device and is never recorded or transmitted. The app does not diagnose faults.
 
 ## TestFlight
 **Beta description:** The first version of an app that compares a fan’s sound with three reference measurements.
 
-**What to test:** The app is now in English. Take three references and one comparison measurement of the same fan. Also try cancelling, sending the app to the background, connecting headphones, and denying microphone access. If a measurement is rejected, tell us the on-screen message and your phone model.
+**What to test:** Measurements now restart by themselves after a brief audio problem, and quieter fans are accepted. Take three references and one comparison measurement of the same fan. Also try cancelling, sending the app to the background, connecting headphones, and denying microphone access. If a measurement is rejected, tell us the on-screen message and your phone model.

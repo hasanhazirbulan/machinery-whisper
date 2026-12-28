@@ -215,7 +215,8 @@ struct SampleRateTests {
 
     @Test @MainActor func midRecordingFormatChangeStopsTheCapture() async {
         let source = ScriptedSource(failure: .formatChanged, afterPolls: 3)
-        let capture = MeasurementCapture(source: source, duration: 1, pollInterval: .zero, watchdog: .frozen)
+        let capture = MeasurementCapture(source: source, duration: 1, pollInterval: .zero, watchdog: .frozen,
+                                         maximumRestarts: 0)
         await #expect(throws: CaptureError.formatChanged) { _ = try await capture.record { _ in true } }
         #expect(source.stopCount == 1)
         #expect(!capture.isRecording)
@@ -230,7 +231,7 @@ struct SampleRateTests {
             if polls == 5 { elapsed.advance(to: .seconds(3)) }
         })
         let capture = MeasurementCapture(source: source, duration: 1, pollInterval: .zero,
-                                         watchdog: WatchdogClock { elapsed.value })
+                                         watchdog: WatchdogClock { elapsed.value }, maximumRestarts: 0)
         await #expect(throws: CaptureError.missingBuffers) { _ = try await capture.record { _ in true } }
         #expect(source.polls == 5)
         #expect(source.stopCount == 1)

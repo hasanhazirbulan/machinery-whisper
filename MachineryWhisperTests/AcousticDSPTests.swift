@@ -120,7 +120,7 @@ struct AcousticDSPTests {
             if let base = $0.baseAddress { discontinuous.write(base, count: $0.count, sampleTime: 100) }
         }
         next.withUnsafeBufferPointer {
-            if let base = $0.baseAddress { discontinuous.write(base, count: $0.count, sampleTime: 104) }
+            if let base = $0.baseAddress { discontinuous.write(base, count: $0.count, sampleTime: 106) }
         }
         #expect(discontinuous.read(into: &scratch).dropped > 0)
     }
@@ -377,7 +377,7 @@ struct AcousticPersistenceTests {
                                        bandMedianAbsoluteDeviations: analysis.bandMedianAbsoluteDeviations,
                                        medians: analysis.medians, medianAbsoluteDeviations: analysis.medianAbsoluteDeviations,
                                        quality: .init(expectedFrames: 467, validFrames: 467, silentFrames: 0,
-                                                      droppedSamples: 0, clippedSamples: 3, invalidSamples: 0,
+                                                      droppedSamples: 0, clippedSamples: 3_000, invalidSamples: 0,
                                                       invalidFrames: 0, timestampIntegrity: .generated)),
             // Versions and the stored decision are kept, so the rejection comes from the quality itself.
             versions: fingerprint.versions, qualityDecision: fingerprint.qualityDecision)

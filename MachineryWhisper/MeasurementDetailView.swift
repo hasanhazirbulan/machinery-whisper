@@ -37,6 +37,8 @@ struct MeasurementDetailView: View {
                 )
             }
 
+            QuietNotice(rms: measurement.rms)
+
             VStack(alignment: .leading, spacing: 14) {
                 Text("Duration · \(measurement.duration, format: decimal) s")
                 MetricRow(title: "Average level (RMS)",

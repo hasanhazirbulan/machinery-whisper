@@ -29,7 +29,7 @@ After you clean a fan, service it, or replace a part, it may sound different. Ma
 | --- | --- |
 | Live measurement | A dial draws the spectrum as it is measured, with the time left, signal level, and dominant frequency. |
 | Comparison | The median of three references is compared with the new measurement across 32 frequency bands. |
-| Quality checks | Silent, clipped, or interrupted measurements are rejected with a reason and never saved. |
+| Quality checks | Silent, heavily clipped, or interrupted measurements are rejected with a reason and never saved. Quiet ones carry a notice. |
 | History | Each fan keeps its measurements, with a small sound trace per entry. |
 | Accessibility | Dynamic Type, VoiceOver labels, an audio-graph description of the comparison chart, and Reduce Motion support. |
 
@@ -51,7 +51,7 @@ flowchart LR
 ```
 
 - **Signal path.** 2,048-sample Hann windows with 50% overlap, processed with Accelerate at the input’s own sample rate. Band shares cover 80 Hz to 8 kHz.
-- **Stream integrity.** Audio timestamps are checked on every buffer. A gap, overlap, or format change ends the measurement instead of skewing it.
+- **Stream integrity.** Audio timestamps are checked on every buffer. A gap, overlap, or format change discards the attempt, and the measurement starts over by itself up to twice.
 - **Fingerprints.** Only a versioned numeric summary is stored. Measurements are compared only when the version, sample rate, input, and speed match.
 - **Simulator.** A deterministic generated signal replaces the microphone and goes through the same pipeline.
 

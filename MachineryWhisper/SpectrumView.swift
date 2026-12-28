@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct SpectrumView: View {
     let configuration: SpectrumConfiguration
@@ -203,6 +204,13 @@ struct RecordingView: View {
         }
         .background(MWTheme.paper.ignoresSafeArea())
         .foregroundStyle(MWTheme.ink)
+        // Auto-Lock would send the app to the background and end the measurement.
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onChange(of: capture.restarts) { _, count in
+            guard count > 0 else { return }
+            AccessibilityNotification.Announcement(String(localized: "The measurement started over.")).post()
+        }
     }
 
     private func dial(_ side: CGFloat) -> some View {
@@ -217,7 +225,9 @@ struct RecordingView: View {
             Text(remaining == 1 ? "1 second left" : "\(remaining) seconds left")
                 .font(.largeTitle.bold().monospacedDigit())
                 .accessibilityAddTraits(.updatesFrequently)
-            Text("Keep the phone still.").foregroundStyle(MWTheme.muted)
+            Text(capture.restarts == 0 ? "Keep the phone still."
+                 : "The audio was briefly interrupted, so the measurement started over. Keep the phone still.")
+                .foregroundStyle(MWTheme.muted)
             DemoNotice()
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 18) { level; frequency }

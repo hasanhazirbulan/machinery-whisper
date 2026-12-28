@@ -231,27 +231,38 @@ struct MeasurementQuality: Codable, Equatable, Sendable {
 /// so changing thresholds can never silently reinterpret existing measurements.
 ///
 /// Provisional thresholds (require real-device calibration): `silenceDBFS`, `maximumSilentFraction`,
-/// `minimumValidFraction`, `minimumValidFrames`, `maximumDuplicateBuffers`. `clippingAmplitude` follows from
+/// `minimumValidFraction`, `minimumValidFrames`, `maximumDuplicateBuffers`, `maximumClippedFraction`. `clippingAmplitude` follows from
 /// the Float32 full-scale definition and is not expected to change.
 struct MeasurementQualityValidator: Codable, Equatable, Sendable {
-    var version = 2
-    var silenceDBFS = -60.0
+    var version = 3
+    /// Low enough for a quiet fan: measurement mode applies no automatic gain, so readings are low.
+    var silenceDBFS = -75.0
     var clippingAmplitude = 0.999
     var maximumSilentFraction = 0.20
     var minimumValidFraction = 0.80
     var minimumValidFrames = 8
     var maximumDuplicateBuffers = 0
     var requiresVerifiedTimestamps = true
+    /// Added in version 3. Lets a short knock pass, since medians over all windows ignore it.
+    /// `nil` (versions 1 and 2) allows no clipped sample.
+    var maximumClippedFraction: Double? = 0.001
 
     /// Phase 2 policy, frozen. Its thresholds equal version 2; it predates stream-integrity checks.
-    static let phase2 = MeasurementQualityValidator(version: 1, requiresVerifiedTimestamps: false)
-    /// Phase 2.1 policy: adds discontinuity, duplicate-buffer and timestamp-integrity requirements.
+    static let phase2 = MeasurementQualityValidator(version: 1, silenceDBFS: -60, requiresVerifiedTimestamps: false,
+                                                    maximumClippedFraction: nil)
+    /// Phase 2.1 policy, frozen: adds discontinuity, duplicate-buffer and timestamp-integrity requirements.
+    static let phase21 = MeasurementQualityValidator(version: 2, silenceDBFS: -60, maximumClippedFraction: nil)
+    /// Version 3: accepts quieter sound and brief clipping.
     static let current = MeasurementQualityValidator()
 
     /// Registry of every policy ever used to accept a stored fingerprint. Entries must never be edited;
     /// a threshold change requires a new version.
     static func policy(version: Int) -> MeasurementQualityValidator? {
-        [phase2, current].first { $0.version == version }
+        [phase2, phase21, current].first { $0.version == version }
+    }
+
+    func acceptsClipping(_ clippedSamples: Int, of totalSamples: Int) -> Bool {
+        Double(clippedSamples) <= (maximumClippedFraction ?? 0) * Double(totalSamples)
     }
 
     /// Stream failures that can be decided while recording, so the user is not kept waiting for a lost measurement.
@@ -269,7 +280,8 @@ struct MeasurementQualityValidator: Codable, Equatable, Sendable {
             throw CaptureError.discontinuity
         }
         if quality.invalidSamples > 0 || quality.invalidFrames > 0 { throw CaptureError.invalidSamples }
-        if quality.clippedSamples > 0 { throw CaptureError.clipping }
+        // Windows advance by half their length, so the hop count approximates the recorded samples.
+        if !acceptsClipping(quality.clippedSamples, of: quality.expectedFrames * 1024) { throw CaptureError.clipping }
         let silentFraction = Double(quality.silentFrames) / Double(max(1, quality.expectedFrames))
         if silentFraction > maximumSilentFraction { throw CaptureError.silence }
         if quality.validFrames < max(1, minimumValidFrames) || quality.validFraction < minimumValidFraction {

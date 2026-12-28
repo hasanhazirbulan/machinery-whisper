@@ -59,6 +59,7 @@ struct HostClock: Sendable {
 /// Policy, per buffer transition:
 /// 1. Both buffers have a valid sample time → the new sample time must equal previous start + previous length.
 ///    Larger is a gap (dropped samples), smaller is an overlap. An identical start and length is a duplicate.
+///    Differences up to `sampleTolerance` are rounding between hardware and tap timelines, not lost audio.
 /// 2. Otherwise, if a host-time anchor exists and this buffer has a valid host time → cumulative frame accounting:
 ///    `hostElapsed − framesSinceAnchor / sampleRate` must stay within `toleranceFraction × bufferDuration`
 ///    (at least `minimumToleranceSeconds`). This detects any loss of at least about half a buffer, but not smaller gaps.
@@ -75,6 +76,7 @@ struct StreamContinuityTracker: Sendable {
 
     let sampleRate: Double
     let clock: HostClock
+    var sampleTolerance: Int64 = 2
     var toleranceFraction = 0.5
     var minimumToleranceSeconds = 0.001
 
@@ -97,8 +99,8 @@ struct StreamContinuityTracker: Sendable {
         if count == previousCount, isSameStart(timestamp, previous) { return .duplicate }
         if let sampleTime = timestamp.sampleTime, let expected = expectedSampleTime {
             let delta = sampleTime - expected
-            if delta > 0 { return .gap(samples: Int(clamping: delta)) }
-            if delta < 0 { return .overlap }
+            if delta > sampleTolerance { return .gap(samples: Int(clamping: delta)) }
+            if delta < -sampleTolerance { return .overlap }
             commit(timestamp, count: count, verifiedBy: .sampleTime)
             return .accept(.sampleTime)
         }

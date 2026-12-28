@@ -203,6 +203,21 @@ private struct MeasurementRow: View {
     }
 }
 
+/// Shown for valid but quiet recordings, where the surroundings can weigh as much as the fan.
+struct QuietNotice: View {
+    static let thresholdDBFS = -60.0
+    let rms: Double
+
+    var body: some View {
+        if LevelSummary.decibels(rms) < Self.thresholdDBFS {
+            Label("This was a quiet recording, so background noise may affect it. For clearer results, create a profile with the phone closer to the fan.",
+                  systemImage: "speaker.wave.1")
+                .font(.subheadline)
+                .mwCard()
+        }
+    }
+}
+
 /// Result of a reference measurement: what was saved and what comes next.
 private struct ReferenceSavedCard: View {
     let count: Int
@@ -304,6 +319,7 @@ private struct MeasurementView: View {
             } else {
                 ReferenceSavedCard(count: profile.spectralReferenceCount, shares: result.fingerprint?.analysis.medianBandShares ?? [])
             }
+            QuietNotice(rms: result.rms)
             NavigationLink {
                 MeasurementDetailView(measurement: result, profile: profile) { self.result = nil }
             } label: {
@@ -362,8 +378,9 @@ private struct MeasurementView: View {
         case .permission:
             permissionDenied = true
             message = "Microphone access is required. Allow it in Settings and try again."
+        case .microphoneBusy: message = "The microphone is in use by a call or another app. End it and try again."
         case .microphone: message = "Couldn’t verify the built-in microphone. Disconnect audio accessories and try again."
-        case .profileInput: message = "The audio input doesn’t match this profile’s measurements. Create a new profile for this input."
+        case .profileInput: message = "This profile was measured with a different phone or microphone. Create a new profile for this one."
         case .inputChanged: message = "The audio input changed. Try again with the same phone and microphone."
         case .interrupted: message = "The measurement was interrupted. Start again when you’re ready."
         case .silence: message = "The sound is too quiet. Check the fan and the phone’s position, then try again."

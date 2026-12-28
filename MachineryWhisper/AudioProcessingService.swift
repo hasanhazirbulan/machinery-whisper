@@ -276,7 +276,7 @@ final class SpectralAccumulator {
             failure = streamFailure
         } else if invalidSamples > 0 {
             failure = .invalidSamples
-        } else if clippedSamples > 0 {
+        } else if !validator.acceptsClipping(clippedSamples, of: expectedFrames * configuration.hopSize) {
             failure = .clipping
         } else {
             failure = nil
@@ -343,7 +343,8 @@ struct ProcessingSnapshot: Sendable {
 
 /// All FFT and aggregation state is confined to one serial timer queue. The published value contains no PCM.
 final class AudioProcessingService: @unchecked Sendable {
-    static let ringCapacity = 32_768
+    /// 2.7 s at 48 kHz, so a briefly overloaded device loses no audio.
+    static let ringCapacity = 131_072
 
     let buffer: PCMBuffer
 

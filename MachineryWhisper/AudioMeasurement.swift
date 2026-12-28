@@ -54,6 +54,18 @@ enum CaptureError: String, Error, Codable, Equatable, Sendable {
     case sampleRate, missingBuffers, invalidSamples, insufficientFrames
     // Phase 2.1 stream-integrity failures.
     case formatChanged, discontinuity, timestampUnavailable, inputFormat
+    case microphoneBusy
+
+    /// Audio-system hiccups that a fresh attempt usually clears. Problems with the sound itself, the profile,
+    /// permission or a real interruption are reported to the user instead.
+    var isTransient: Bool {
+        switch self {
+        case .microphone, .microphoneBusy, .inputChanged, .sampleRate, .inputFormat, .missingBuffers,
+             .formatChanged, .discontinuity, .timestampUnavailable: true
+        case .permission, .interrupted, .profileInput, .silence, .clipping, .incomplete, .invalidSamples,
+             .insufficientFrames: false
+        }
+    }
 }
 
 struct CaptureResult {
@@ -162,36 +174,60 @@ extension AudioTimestamp {
 #if os(iOS)
 @MainActor
 final class MicrophoneSource: MeasurementSource {
-    // SwiftUI re-evaluates `@State` initial values on every parent render, so the engine is only
-    // allocated once a measurement actually starts instead of for every discarded source instance.
-    private lazy var engine = AVAudioEngine()
+    // Created per attempt, after the session is configured. A fresh engine never carries over a stale
+    // hardware format from an earlier route, and discarded `@State` instances never allocate one.
+    private var engine: AVAudioEngine?
     private let session = AVAudioSession.sharedInstance()
     private var service: AudioProcessingService?
     private var input: AudioInput?
+    private var microphoneUID: String?
     private var hasTap = false
     private var active = false
     private var observers: [NSObjectProtocol] = []
     private var events = OSAllocatedUnfairLock<CaptureError?>(initialState: nil)
     private(set) var inputDiagnostics: InputDiagnostics?
 
+    /// Hardware model, e.g. "iPhone17,1". Every iPhone reports the same built-in microphone UID, so the model
+    /// keeps references restored to a different phone from being compared with its microphone. Stays on device.
+    private static let model: String = {
+        var info = utsname()
+        uname(&info)
+        return withUnsafeBytes(of: &info.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+    }()
+
     func requestPermission() async -> Bool {
         await AVAudioApplication.requestRecordPermission()
     }
 
-    func start(duration: Double) throws -> AudioInput {
+    /// Fails with `microphoneBusy` when iOS refuses the microphone, e.g. during a call.
+    private func activateSession() throws {
         do {
             try session.setCategory(.record, mode: .measurement)
+            // A preference only: keeps one rate per profile when another app left the hardware at 44.1 kHz.
+            try? session.setPreferredSampleRate(48_000)
             try session.setActive(true)
             active = true
-            guard let microphone = session.availableInputs?.first(where: { $0.portType == .builtInMic }) else {
+        } catch {
+            throw CaptureError.microphoneBusy
+        }
+    }
+
+    func start(duration: Double) throws -> AudioInput {
+        do {
+            try activateSession()
+            guard session.isInputAvailable,
+                  let microphone = session.availableInputs?.first(where: { $0.portType == .builtInMic }) else {
                 throw CaptureError.microphone
             }
-            try session.setPreferredInput(microphone)
+            try? session.setPreferredInput(microphone)
+            // The route can take a moment to follow the preference; `MeasurementCapture` retries this failure.
             guard let port = session.currentRoute.inputs.first, port.portType == .builtInMic,
                   port.uid == microphone.uid else {
                 throw CaptureError.microphone
             }
-            // The engine is created here, after the session is configured, so its input format is current.
+            microphoneUID = port.uid
+            let engine = AVAudioEngine()
+            self.engine = engine
             let node = engine.inputNode
             let format = node.outputFormat(forBus: 0)
             inputDiagnostics = InputDiagnostics(
@@ -203,9 +239,11 @@ final class MicrophoneSource: MeasurementSource {
                 formatSampleRate: format.sampleRate, sessionSampleRate: session.sampleRate,
                 channelCount: Int(format.channelCount), isFloat32: format.commonFormat == .pcmFormatFloat32,
                 isInterleaved: format.isInterleaved)
-            // The tap's rate is authoritative. Channel identity is kept from Phase 1 for profile compatibility.
-            let input = AudioInput(id: port.uid, name: port.portName, sampleRate: resolved.sampleRate,
-                                   channels: session.inputNumberOfChannels, isDemo: false)
+            // Installing a tap whose rate differs from the hardware raises an exception, so settle first.
+            guard node.inputFormat(forBus: 0).sampleRate == format.sampleRate else { throw CaptureError.formatChanged }
+            // The tap's rate is authoritative. One channel is analysed, whatever count the hardware reports.
+            let input = AudioInput(id: "\(port.uid)|\(Self.model)", name: port.portName,
+                                   sampleRate: resolved.sampleRate, channels: 1, isDemo: false)
             self.input = input
             let service = try AudioProcessingService(sampleRate: resolved.sampleRate, duration: duration)
             self.service = service
@@ -228,8 +266,8 @@ final class MicrophoneSource: MeasurementSource {
                            arrival: arrival)
             }
             hasTap = true
-            observeSession()
-            try engine.start()
+            observeSession(engine: engine, microphoneUID: port.uid)
+            do { try engine.start() } catch { throw CaptureError.microphoneBusy }
             return input
         } catch {
             stop()
@@ -241,8 +279,10 @@ final class MicrophoneSource: MeasurementSource {
 
     func processingSnapshot() throws -> ProcessingSnapshot {
         if let error = events.withLock({ $0 }) { throw error }
-        guard let input, session.currentRoute.inputs.first?.uid == input.id else { throw CaptureError.inputChanged }
-        guard engine.isRunning, let service else { throw CaptureError.interrupted }
+        guard input != nil, let service else { throw CaptureError.interrupted }
+        guard session.currentRoute.inputs.first?.uid == microphoneUID else { throw CaptureError.inputChanged }
+        // The engine stops itself when its configuration changes; a new attempt starts with a fresh one.
+        guard engine?.isRunning == true else { throw CaptureError.formatChanged }
         return service.snapshot()
     }
 
@@ -251,15 +291,16 @@ final class MicrophoneSource: MeasurementSource {
             NotificationCenter.default.removeObserver(observer)
         }
         observers.removeAll()
-        engine.stop()
+        engine?.stop()
         if hasTap {
-            engine.inputNode.removeTap(onBus: 0)
+            engine?.inputNode.removeTap(onBus: 0)
             hasTap = false
         }
-        engine.reset()
+        engine = nil
         service?.stop()
         service = nil
         input = nil
+        microphoneUID = nil
         if active {
             try? session.setPreferredInput(nil)
             try? session.setActive(false, options: .notifyOthersOnDeactivation)
@@ -267,27 +308,28 @@ final class MicrophoneSource: MeasurementSource {
         }
     }
 
-    private func observeSession() {
+    /// Reports only changes that affect this measurement. iOS also posts these notifications for harmless
+    /// reasons, such as our own session setup or the end of an earlier interruption.
+    private func observeSession(engine: AVAudioEngine, microphoneUID: String) {
         let events = OSAllocatedUnfairLock<CaptureError?>(initialState: nil)
         self.events = events
         let center = NotificationCenter.default
         observers = [
-            center.addObserver(forName: AVAudioSession.interruptionNotification, object: session, queue: nil) { _ in
+            center.addObserver(forName: AVAudioSession.interruptionNotification, object: session, queue: nil) { note in
+                guard note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                        == AVAudioSession.InterruptionType.began.rawValue else { return }
                 events.withLock { $0 = $0 ?? .interrupted }
             },
-            center.addObserver(forName: AVAudioSession.routeChangeNotification, object: session, queue: nil) { note in
-                let reason = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
-                switch reason.flatMap(AVAudioSession.RouteChangeReason.init(rawValue:)) {
-                case .newDeviceAvailable, .oldDeviceUnavailable, .override, .noSuitableRouteForCategory:
-                    events.withLock { $0 = $0 ?? .inputChanged }
-                case .routeConfigurationChange:
-                    events.withLock { $0 = $0 ?? .formatChanged }
-                default:
-                    break
-                }
+            // Format changes are caught per buffer by the tap, so only a different microphone matters here.
+            center.addObserver(forName: AVAudioSession.routeChangeNotification, object: session, queue: nil) { _ in
+                guard AVAudioSession.sharedInstance().currentRoute.inputs.first?.uid != microphoneUID else { return }
+                events.withLock { $0 = $0 ?? .inputChanged }
             },
-            // The engine stops itself and its I/O format may have changed (sample rate, channels).
+            // The engine has stopped itself and its I/O format may have changed (sample rate, channels).
             center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { _ in
+                events.withLock { $0 = $0 ?? .formatChanged }
+            },
+            center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: session, queue: nil) { _ in
                 events.withLock { $0 = $0 ?? .formatChanged }
             }
         ]
@@ -317,6 +359,8 @@ final class MeasurementCapture {
     private(set) var elapsed = 0.0
     private(set) var liveDBFS = -120.0
     private(set) var isRecording = false
+    /// Automatic restarts of the current measurement after transient audio problems.
+    private(set) var restarts = 0
     private(set) var spectrum: SpectrumSnapshot?
     private(set) var spectrumConfiguration: SpectrumConfiguration?
     /// Developer diagnostics of the latest attempt, including failed ones.
@@ -325,14 +369,20 @@ final class MeasurementCapture {
     private let source: any MeasurementSource
     private let pollInterval: Duration
     private let watchdog: WatchdogClock
+    private let maximumRestarts: Int
+    private let restartDelay: Duration
 
-    /// The watchdog fails a capture that has not completed `duration + 2 s` after it started (stalled audio).
+    /// The watchdog fails an attempt that has not completed `duration + 2 s` after it started (stalled audio),
+    /// or that has received no audio at all after 3 s.
     init(source: any MeasurementSource, duration: Double = standardDuration,
-         pollInterval: Duration = .milliseconds(60), watchdog: WatchdogClock = .continuous) {
+         pollInterval: Duration = .milliseconds(60), watchdog: WatchdogClock = .continuous,
+         maximumRestarts: Int = 2, restartDelay: Duration = .milliseconds(400)) {
         self.source = source
         self.duration = duration
         self.pollInterval = pollInterval
         self.watchdog = watchdog
+        self.maximumRestarts = maximumRestarts
+        self.restartDelay = restartDelay
     }
 
     /// Records a rejection decided after capture (e.g. when the measurement is turned into a fingerprint).
@@ -340,13 +390,38 @@ final class MeasurementCapture {
         diagnostics?.rejection = error
     }
 
+    /// Records one complete measurement. A transient audio problem discards the attempt and starts over, so
+    /// a measurement is always one continuous recording and never stitched together.
     func record(acceptsInput: (AudioInput) -> Bool) async throws -> CaptureResult {
+        restarts = 0
+        resetAttempt()
+        diagnostics = nil
+        guard await source.requestPermission() else { throw CaptureError.permission }
+        defer { isRecording = false }
+        while true {
+            do {
+                try Task.checkCancellation()
+                return try await attempt(acceptsInput: acceptsInput)
+            } catch let error as CaptureError where error.isTransient && restarts < maximumRestarts {
+                restarts += 1
+                resetAttempt()
+                do {
+                    try await Task.sleep(for: restartDelay)
+                } catch {
+                    diagnostics?.cancelled = true
+                    throw error
+                }
+            }
+        }
+    }
+
+    private func resetAttempt() {
         elapsed = 0
         liveDBFS = -120
         spectrum = nil
-        diagnostics = nil
-        guard await source.requestPermission() else { throw CaptureError.permission }
-        try Task.checkCancellation()
+    }
+
+    private func attempt(acceptsInput: (AudioInput) -> Bool) async throws -> CaptureResult {
         let input: AudioInput
         do {
             input = try source.start(duration: duration)
@@ -357,10 +432,7 @@ final class MeasurementCapture {
         spectrumConfiguration = try? SpectrumConfiguration(sampleRate: input.sampleRate)
         diagnostics = MeasurementDiagnostics(input: source.inputDiagnostics, configuration: spectrumConfiguration)
         isRecording = true
-        defer {
-            source.stop()
-            isRecording = false
-        }
+        defer { source.stop() }
         do {
             let result = try await poll(input: input, acceptsInput: acceptsInput)
             diagnostics?.completed = true
@@ -376,7 +448,8 @@ final class MeasurementCapture {
 
     private func poll(input: AudioInput, acceptsInput: (AudioInput) -> Bool) async throws -> CaptureResult {
         guard acceptsInput(input) else { throw CaptureError.profileInput }
-        let deadline = watchdog.now() + .seconds(duration + 2)
+        let started = watchdog.now()
+        let deadline = started + .seconds(duration + 2)
         while true {
             try Task.checkCancellation()
             let snapshot = try source.processingSnapshot()
@@ -398,7 +471,8 @@ final class MeasurementCapture {
                     return CaptureResult(input: input, levels: levels, duration: elapsed)
                 }
             }
-            guard watchdog.now() < deadline else { throw CaptureError.missingBuffers }
+            let now = watchdog.now()
+            guard now < deadline, levels.frames > 0 || now < started + .seconds(3) else { throw CaptureError.missingBuffers }
             try await Task.sleep(for: pollInterval)
         }
     }
