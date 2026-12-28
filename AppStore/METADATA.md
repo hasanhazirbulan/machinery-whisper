@@ -44,6 +44,12 @@ The Turkish listing keeps its Turkish store text and states: “Uygulamanın ara
 ## App Privacy
 **Data Not Collected.** Audio is processed only on the device, and profiles and summaries stay there. There is no network code and no third-party SDK.
 
+## App Compliance (China mainland)
+App Store Connect asks for two declarations when an app is available in China mainland. They can only be answered on the web.
+
+- **AI-generated or synthetic content:** No. The app generates no text, images, audio, or video for users. The generated demo sound exists only in the simulator.
+- **Security assessment:** Not applicable. The app has no accounts, sharing, messaging, public content, or network connection.
+
 ## Age rating
 Every content question is answered “None” or “No”. There is no medical information, sharing of user content, web access, messaging, or advertising.
 
